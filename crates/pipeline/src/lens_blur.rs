@@ -955,7 +955,8 @@ mod tests {
         use crate::{RenderRequest, SourceInfo, StageCache, render, render_cached};
         let src = std::sync::Arc::new(Rgb32f::from_fn(96, 64, |x, y| if (x / 4 + y / 4) % 2 == 0 { [0.6; 3] } else { [0.3; 3] }));
         let shape = MaskShape::LuminanceRange { picked: Vec::new(), ranked: false, ranks: None, lo: 0.5, hi: 1.0, lo_feather: 0.1, hi_feather: 0.1 };
-        let range = Mask { id: 7, components: vec![MaskComponent { hidden: false, name: None, op: MaskOp::Add, invert: false, shape }], ..Mask::default() };
+        let range =
+            Mask { id: 7, components: vec![MaskComponent { hidden: false, name: None, op: MaskOp::Add, invert: false, shape }], ..Mask::default() };
         let mut focused = on(60.0);
         focused.lens_blur.focus_mask = Some(7);
         focused.lens_blur.transition = 0.0;

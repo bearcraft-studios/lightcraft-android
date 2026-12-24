@@ -540,8 +540,22 @@ fn masked_edits() -> DevelopSettings {
             0.0,
         ),
         mask(2, vec![comp(MaskOp::Add, MaskShape::Linear { start: Point::new(0.5, 1.0), end: Point::new(0.5, 0.3) })], 60.0),
-        mask(3, vec![comp(MaskOp::Add, MaskShape::LuminanceRange { picked: Vec::new(), ranked: false, ranks: None, lo: 0.3, hi: 0.7, lo_feather: 0.1, hi_feather: 0.1 })], 0.0),
-        mask(4, vec![comp(MaskOp::Add, MaskShape::ColorRange { area: None, picked: Vec::new(), hue_first: false, samples: vec![[0.6, -0.05, -0.08]], refine: 50.0 })], 0.0),
+        mask(
+            3,
+            vec![comp(
+                MaskOp::Add,
+                MaskShape::LuminanceRange { picked: Vec::new(), ranked: false, ranks: None, lo: 0.3, hi: 0.7, lo_feather: 0.1, hi_feather: 0.1 },
+            )],
+            0.0,
+        ),
+        mask(
+            4,
+            vec![comp(
+                MaskOp::Add,
+                MaskShape::ColorRange { area: None, picked: Vec::new(), hue_first: false, samples: vec![[0.6, -0.05, -0.08]], refine: 50.0 },
+            )],
+            0.0,
+        ),
         mask(5, vec![comp(MaskOp::Add, MaskShape::Brush { strokes: vec![stroke(0.3, false), stroke(0.7, true)] })], 0.0),
         mask(6, vec![comp(MaskOp::Add, MaskShape::Sky), comp(MaskOp::Intersect, MaskShape::Background)], 0.0),
     ];
@@ -568,7 +582,10 @@ fn stage_cache_with_masks_matches_uncached_render_through_a_slider_session() {
         Box::new(|s| s.light.contrast = 30.0),
         Box::new(|s| s.masks[0].adjust.exposure = 1.2),
         Box::new(|s| s.masks[1].refine = 30.0),
-        Box::new(|s| s.masks[2].components[0].shape = MaskShape::LuminanceRange { picked: Vec::new(), ranked: false, ranks: None, lo: 0.2, hi: 0.6, lo_feather: 0.1, hi_feather: 0.2 }),
+        Box::new(|s| {
+            s.masks[2].components[0].shape =
+                MaskShape::LuminanceRange { picked: Vec::new(), ranked: false, ranks: None, lo: 0.2, hi: 0.6, lo_feather: 0.1, hi_feather: 0.2 }
+        }),
         Box::new(|s| s.masks[3].adjust.amount = 40.0),
         Box::new(|s| s.masks[4].invert = true),
         Box::new(|s| {
@@ -744,7 +761,13 @@ fn color_range_sampling_respects_disabled_sections() {
                 op: lightcraft_develop::MaskOp::Add,
                 invert: false,
                 hidden: false,
-                shape: lightcraft_develop::MaskShape::ColorRange { samples: vec![sample], refine: 0.0, area: None, picked: Vec::new(), hue_first: false },
+                shape: lightcraft_develop::MaskShape::ColorRange {
+                    samples: vec![sample],
+                    refine: 0.0,
+                    area: None,
+                    picked: Vec::new(),
+                    hue_first: false,
+                },
             }],
             ..Default::default()
         });

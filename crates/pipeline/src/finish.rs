@@ -16,8 +16,8 @@ use crate::tone::{GREY, RangeGain, ToneMap, contrast_ev, display_sliders, wide};
 use crate::{Prepared, SourceInfo, for_rows};
 
 pub use craft_develop::finish::{
-    GAMUT_WARN, GRAIN_HASH, SHARPEN_GAIN, ValueGrain, grain_noise, pixel_sharpen_mask_weight, refine_saturation,
-    sharpen_limit, sharpen_mask_weight, sharpen_term,
+    GAMUT_WARN, GRAIN_HASH, SHARPEN_GAIN, ValueGrain, grain_noise, pixel_sharpen_mask_weight, refine_saturation, sharpen_limit, sharpen_mask_weight,
+    sharpen_term,
 };
 
 #[inline]
@@ -1973,9 +1973,10 @@ mod tests {
         let plain = crate::render(&src, &SourceInfo::default(), &settings, &req);
         use lightcraft_develop::{Mask, MaskComponent, MaskShape};
         let shape = MaskShape::Linear { start: lightcraft_geom::Point::new(0.1, 0.5), end: lightcraft_geom::Point::new(0.9, 0.5) };
-        settings
-            .masks
-            .push(Mask { components: vec![MaskComponent { hidden: false, name: None, op: Default::default(), invert: false, shape }], ..Default::default() });
+        settings.masks.push(Mask {
+            components: vec![MaskComponent { hidden: false, name: None, op: Default::default(), invert: false, shape }],
+            ..Default::default()
+        });
         let masked = crate::render(&src, &SourceInfo::default(), &settings, &req);
         assert_eq!(plain.image, masked.image);
         let bits = |deep: Option<crate::DeepImage>| match deep.map(|image| image.samples) {
@@ -2026,9 +2027,10 @@ mod tests {
         settings.detail.sharpen_amount = 65.0;
         let mut masked = settings.clone();
         let shape = MaskShape::Linear { start: Point::new(0.1, 0.5), end: Point::new(0.9, 0.5) };
-        masked
-            .masks
-            .push(Mask { components: vec![MaskComponent { hidden: false, name: None, op: Default::default(), invert: false, shape }], ..Default::default() });
+        masked.masks.push(Mask {
+            components: vec![MaskComponent { hidden: false, name: None, op: Default::default(), invert: false, shape }],
+            ..Default::default()
+        });
         // a camera curve with a chroma correction, which takes V28's bound in the tone stage
         let knots = std::array::from_fn(|i| [(i + 1) as f32 / 33.0; 2]);
         let curve = crate::tone::CameraTone::new(knots).unwrap().with_chroma([1.3, 1.2, 1.1, 1.0, 0.9, 0.7, 0.5, 0.4]);

@@ -193,7 +193,8 @@ fn sample_color_box(s: &mut Session, p: &Value, mid: u32, comp: Option<usize>) -
     let src = s.source_now(id, crate::media::SourceLevel::Thumb).map_err(|e| bad(c, e))?;
     let info = s.source_info(id);
     let req = lightcraft_pipeline::RenderRequest::fit(384, 384);
-    let boxed = lightcraft_pipeline::color_range_box(&src, &info, &d, &req, a, b, *hue_first).ok_or_else(|| bad(c, "the area is outside the photo"))?;
+    let boxed =
+        lightcraft_pipeline::color_range_box(&src, &info, &d, &req, a, b, *hue_first).ok_or_else(|| bad(c, "the area is outside the photo"))?;
     masks_edit(s, c, "Color Range", |masks, _| {
         let i = find(masks, mid, c)?;
         let Some(MaskShape::ColorRange { samples, area, picked, .. }) = masks[i].components.get_mut(k).map(|x| &mut x.shape) else {

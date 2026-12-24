@@ -15,7 +15,6 @@ pub use craft_develop::auto::AutoTone;
 const CONTRAST: f64 = 6.0;
 const VIBRANCE: f64 = 12.0;
 
-
 /// Auto samples the source before WB, just as a small render does. Matrix products
 /// clamp negative channels, so transforming first changes the average in a box.
 fn proxy(src: &Rgb32f) -> Rgb32f {

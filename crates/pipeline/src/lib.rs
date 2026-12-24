@@ -1387,7 +1387,6 @@ pub fn color_range_box(
     Some([lo, hi])
 }
 
-
 /// The lightness (0..1, as [`masks::lightness_from_range`] shows a luminance range) a luminance
 /// range mask's picker takes at normalized point `a` (3 × 3 pixels averaged), or over the area
 /// with corners `a` and `b` (its darkest and lightest: the 5th and 95th percentiles). `ranked`:

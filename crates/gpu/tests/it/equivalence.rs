@@ -750,7 +750,13 @@ fn cases() -> Vec<(&'static str, Edit)> {
                 ..Default::default()
             };
             s.masks = vec![Mask {
-                components: vec![MaskComponent { hidden: false, name: None, op: MaskOp::Add, invert: false, shape: MaskShape::Brush { strokes: vec![stroke] } }],
+                components: vec![MaskComponent {
+                    hidden: false,
+                    name: None,
+                    op: MaskOp::Add,
+                    invert: false,
+                    shape: MaskShape::Brush { strokes: vec![stroke] },
+                }],
                 adjust: lightcraft_develop::LocalAdjustments { exposure: -1.0, ..Default::default() },
                 ..Default::default()
             }];
@@ -788,7 +794,13 @@ fn cases() -> Vec<(&'static str, Edit)> {
                 ..Default::default()
             };
             s.masks = vec![Mask {
-                components: vec![MaskComponent { hidden: false, name: None, op: MaskOp::Add, invert: false, shape: MaskShape::Brush { strokes: vec![stroke] } }],
+                components: vec![MaskComponent {
+                    hidden: false,
+                    name: None,
+                    op: MaskOp::Add,
+                    invert: false,
+                    shape: MaskShape::Brush { strokes: vec![stroke] },
+                }],
                 adjust: lightcraft_develop::LocalAdjustments { exposure: -1.0, ..Default::default() },
                 ..Default::default()
             }];
@@ -803,7 +815,13 @@ fn cases() -> Vec<(&'static str, Edit)> {
                 ..Default::default()
             };
             s.masks = vec![Mask {
-                components: vec![MaskComponent { hidden: false, name: None, op: MaskOp::Add, invert: false, shape: MaskShape::Brush { strokes: vec![stroke] } }],
+                components: vec![MaskComponent {
+                    hidden: false,
+                    name: None,
+                    op: MaskOp::Add,
+                    invert: false,
+                    shape: MaskShape::Brush { strokes: vec![stroke] },
+                }],
                 adjust: lightcraft_develop::LocalAdjustments { exposure: -1.0, ..Default::default() },
                 ..Default::default()
             }];
@@ -817,7 +835,13 @@ fn cases() -> Vec<(&'static str, Edit)> {
                 ..Default::default()
             };
             s.masks = vec![Mask {
-                components: vec![MaskComponent { hidden: false, name: None, op: MaskOp::Add, invert: false, shape: MaskShape::Brush { strokes: vec![stroke] } }],
+                components: vec![MaskComponent {
+                    hidden: false,
+                    name: None,
+                    op: MaskOp::Add,
+                    invert: false,
+                    shape: MaskShape::Brush { strokes: vec![stroke] },
+                }],
                 adjust: lightcraft_develop::LocalAdjustments { exposure: -1.0, ..Default::default() },
                 ..Default::default()
             }];

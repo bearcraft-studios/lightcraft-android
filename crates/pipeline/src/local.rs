@@ -449,7 +449,22 @@ pub(crate) fn prepare(img: Arc<Rgb32f>, plan: &Plan<'_>, q: Quality, planes: &mu
         }
         None => masks::evaluate(&s.masks, frame, img.width, img.height, &img, &log_l, ev, mattes.map(Arc::as_ref)),
     });
-    Prepared { img, log_l, base, clarity_blur, texture_blur, sharpen_blur, dark, chroma_blur, air, hs_range: None, masks, px_per_long, hs_adapt: crate::finish::HS_NEUTRAL, surround: None }
+    Prepared {
+        img,
+        log_l,
+        base,
+        clarity_blur,
+        texture_blur,
+        sharpen_blur,
+        dark,
+        chroma_blur,
+        air,
+        hs_range: None,
+        masks,
+        px_per_long,
+        hs_adapt: crate::finish::HS_NEUTRAL,
+        surround: None,
+    }
 }
 
 /// The airlight of the whole output frame, estimated on a small render of it (`proxy_w` px wide).

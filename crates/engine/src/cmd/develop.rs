@@ -1226,7 +1226,8 @@ pub fn specs() -> Vec<CommandSpec> {
                 let (mixer, scaled) = lightcraft_pipeline::colorops::mixer_neutral(&current, c.map(f64::from), calib)
                     .map_err(|e| bad("develop.mixerNeutralPick", e))?;
                 // (a rendered photo's spot keeps the brightness it *shows* with no mix, see `JpegTone::grey_gain`)
-                let (mixer, scaled) = if info.raw { (mixer, scaled) } else { gained(mixer, scaled, lightcraft_pipeline::tone::JpegTone::grey_gain(c)) };
+                let (mixer, scaled) =
+                    if info.raw { (mixer, scaled) } else { gained(mixer, scaled, lightcraft_pipeline::tone::JpegTone::grey_gain(c)) };
                 // A mixer scaled down to fit the ±200 % sliders is a gain lost: the photo comes out
                 // darker by log2(1/scaled) stops, and the result says so (`darker`) for the picker's
                 // message. Exposure is left alone. Testers of the PR found that raising Exposure to

@@ -205,7 +205,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
                     if (ed.showMaskOverlay) "Hide mask" else "Show mask",
                     size = 48.dp,
                     tint = if (ed.showMaskOverlay) Lc.barIconOn else pickerText,
-                    onClick = vm::toggleMaskOverlay,
+                    onClick = vm.masking::toggleMaskOverlay,
                 )
             }
         }
@@ -217,9 +217,9 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
             Spacer(Modifier.height(if (sideways) 23.dp else 12.dp))
             DevelopSlider(
                 control,
-                onChange = { vm.pickerShapeValue("refine", it) },
-                onFinished = vm::pickerSliderDone,
-                onReset = { vm.pickerShapeValue("refine", 50.0) },
+                onChange = { vm.masking.pickerShapeValue("refine", it) },
+                onFinished = vm.masking::pickerSliderDone,
+                onReset = { vm.masking.pickerShapeValue("refine", 50.0) },
                 enabled = picker.sampled,
             )
             Spacer(Modifier.height(15.dp))
@@ -227,7 +227,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
             val stops = ed.liveStops ?: luminanceStops(shape)
             // upright the reference's slider starts 8 dp under the title, over the foot of its toggle's row
             val up = if (sideways) Modifier else Modifier.offset(y = (-5).dp)
-            RampedRangeSlider(stops, enabled = picker.sampled, onChange = vm::pickerStops, onDone = vm::pickerSliderDone, modifier = up.fillMaxWidth().height(70.dp))
+            RampedRangeSlider(stops, enabled = picker.sampled, onChange = vm.masking::pickerStops, onDone = vm.masking::pickerSliderDone, modifier = up.fillMaxWidth().height(70.dp))
             Row(up.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 7.dp)) {
                 val pct = stops.map { (it * 100).roundToInt() }
                 Text("${pct[0]} / ${pct[1]}", color = stopText, fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -245,7 +245,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
                         .size(48.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(if (on) modeOn else modeOff)
-                        .selectable(on, role = Role.RadioButton) { vm.setPickerMode(id) }
+                        .selectable(on, role = Role.RadioButton) { vm.masking.setPickerMode(id) }
                         .semantics { contentDescription = label },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -254,7 +254,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
             }
         }
     }
-    val cancel = @Composable { BarButton(MdIcon.Close, "Cancel", size = 40.dp, tint = pickerText, onClick = vm::cancelRangePicker) }
+    val cancel = @Composable { BarButton(MdIcon.Close, "Cancel", size = 40.dp, tint = pickerText, onClick = vm.masking::cancelRangePicker) }
     val apply = @Composable {
         Box(
             Modifier
@@ -262,7 +262,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
                 .size(width = 90.dp, height = 48.dp)
                 .clip(RoundedCornerShape(50))
                 .background(if (picker.sampled) Lc.primaryBlue else applyOff)
-                .clickable(enabled = picker.sampled, role = Role.Button, onClick = vm::applyRangePicker),
+                .clickable(enabled = picker.sampled, role = Role.Button, onClick = vm.masking::applyRangePicker),
             contentAlignment = Alignment.Center,
         ) {
             Text("Apply", color = if (picker.sampled) Color.White else applyOffText, fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -522,9 +522,9 @@ fun RangePickerOverlay(vm: AppViewModel, ed: EditorState, picker: RangePicker, m
                         if (ev.changes.size > 1) break
                         c.consume()
                         val (x, y) = map.photo(c.position + grab)
-                        if (x in 0.0..1.0 && y in 0.0..1.0) vm.pickAt(x, y)
+                        if (x in 0.0..1.0 && y in 0.0..1.0) vm.masking.pickAt(x, y)
                     }
-                    vm.pickDone()
+                    vm.masking.pickDone()
                 } else {
                     var end = down.position
                     while (true) {
@@ -546,7 +546,7 @@ fun RangePickerOverlay(vm: AppViewModel, ed: EditorState, picker: RangePicker, m
                     if (abs(r.width) <= 1.dp.toPx() || abs(r.height) <= 1.dp.toPx()) return@awaitEachGesture
                     val (x0, y0) = map.photo(r.topLeft)
                     val (x1, y1) = map.photo(r.bottomRight)
-                    vm.pickArea(x0, y0, x1, y1)
+                    vm.masking.pickArea(x0, y0, x1, y1)
                 }
             }
         },

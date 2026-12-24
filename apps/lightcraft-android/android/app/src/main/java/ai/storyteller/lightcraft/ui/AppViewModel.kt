@@ -3,28 +3,17 @@ package ai.storyteller.lightcraft.ui
 import ai.storyteller.lightcraft.LightcraftApplication
 import ai.storyteller.lightcraft.core.AlbumInfo
 import ai.storyteller.lightcraft.core.Choice
-import ai.storyteller.lightcraft.core.CropFrame
 import ai.storyteller.lightcraft.core.DevelopControl
-import ai.storyteller.lightcraft.core.DevelopState
-import ai.storyteller.lightcraft.core.EditHistory
-import ai.storyteller.lightcraft.core.ImageHistogram
 import ai.storyteller.lightcraft.core.ImageSize
 import ai.storyteller.lightcraft.core.ImportReport
 import ai.storyteller.lightcraft.core.LibraryOverview
-import ai.storyteller.lightcraft.core.MaskInfo
-import ai.storyteller.lightcraft.core.MaskOverlay
 import ai.storyteller.lightcraft.core.MobileSession
 import ai.storyteller.lightcraft.core.PhotoFlag
 import ai.storyteller.lightcraft.core.PhotoInfo
 import ai.storyteller.lightcraft.core.PresetInfo
 import ai.storyteller.lightcraft.core.ProfileEntry
-import ai.storyteller.lightcraft.core.SpotInfo
-import ai.storyteller.lightcraft.core.ToneCurveInfo
-import ai.storyteller.lightcraft.core.ViewGeometry
 import ai.storyteller.lightcraft.core.engineVersion
 import ai.storyteller.lightcraft.core.whiteBalanceModes
-import ai.storyteller.lightcraft.engine.DeviceAccess
-import ai.storyteller.lightcraft.engine.DeviceMedia
 import ai.storyteller.lightcraft.engine.DevicePhoto
 import ai.storyteller.lightcraft.engine.Engine
 import ai.storyteller.lightcraft.engine.PhotoFiles
@@ -32,291 +21,32 @@ import ai.storyteller.lightcraft.engine.toImageBitmap
 import android.app.Application
 import android.net.Uri
 import android.os.StatFs
-import android.util.LruCache
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A snackbar message, with an optional action. */
-class UiMessage(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null)
-
-/**
- * The editor's main tools along the bottom, the reference app's row. Labelled, a tool is as wide as
- * the reference's (its label and 17.5 dp, at least 53.5 dp), so they land on its bounds.
- */
-enum class MainTool(val label: String, val icon: Glyph, val labelledWidth: Float = 53.5f) {
-    ACTIONS("Actions", MdIcon.AutoFixHigh),
-    PRESETS("Presets", LcIcon.ToolPresets),
-    CROP("Crop", MdIcon.CropRotate),
-    EDIT("Edit", LcIcon.Sliders),
-    MASKING("Masking", LcIcon.ToolMasking, 55.9f),
-    REMOVE("Remove", LcIcon.ToolRemove, 55.4f),
-}
-
-/**
- * Actions' row, where Edit's sections go: one-tap edits. The reference's others (enhance, subject,
- * background) need AI models the phone doesn't have; rating is More › Info and rating, as there.
- */
-enum class QuickAction(val label: String, val icon: Glyph, val width: Float = 53.5f) {
-    AUTO("Auto", LcIcon.SectionAuto),
-    FIX_ANGLE("Fix angle", LcIcon.AngleGrid, 57.4f),
-}
-
-/** Edit's sections, the row above the tools when Edit is open. */
-enum class EditSection(val label: String, val icon: Glyph, val sections: List<String>) {
-    AUTO("Auto", LcIcon.SectionAuto, emptyList()),
-    LIGHT("Light", MdIcon.LightMode, listOf("light", "curve")),
-    COLOR("Color", MdIcon.Thermostat, listOf("color", "mixer", "bwMix", "grading")),
-    EFFECTS("Effects", LcIcon.SectionEffects, listOf("effects", "vignette", "grain")),
-    DETAIL("Detail", LcIcon.SectionDetail, listOf("detail")),
-    OPTICS("Optics", LcIcon.SectionOptics, listOf("optics")),
-    PROFILES("Profiles", MdIcon.AutoAwesomeMotion, listOf("profile")),
-}
-
-/** A photo opened from the phone's gallery: which, and whether this visit added its copy to the library. */
-class DeviceOrigin(val photo: DevicePhoto, val added: Boolean)
-
-/** The editor, for the photo being edited ([device]: opened from the Device tab). */
-@Stable
 /** Apply from previous's Basics: the basic adjustments (white balance, tone and presence), as settings groups. */
 private val BASIC_GROUPS = listOf("treatment", "profile", "whiteBalance", "light", "color", "effects")
 
 /** The long edge of a choice's preview in the Reset and Apply from previous menus (px). */
 private const val CHOICE_EDGE = 180
 
-class EditorState(val photoId: ULong, info: PhotoInfo, val device: DeviceOrigin? = null) {
-    var info by mutableStateOf(info)
-    var controls by mutableStateOf<List<DevelopControl>>(emptyList())
-    var state by mutableStateOf<DevelopState?>(null)
-
-    /** The open main tool (none: just the photo and the tool row). */
-    var tool by mutableStateOf<MainTool?>(null)
-
-    /** Actions' open panel (Rate's), if any. */
-    var action by mutableStateOf<QuickAction?>(null)
-
-    /** Edit's open section (none: just its row of sections). */
-    var section by mutableStateOf<EditSection?>(null)
-
-    /** Profiles is a mode with Cancel and Apply: the profile it started from, to go back to. */
-    var profileFrom by mutableStateOf<String?>(null)
-
-    /** A panel's sub-panel: `curve` (Light), `mix` and `grading` (Color). */
-    var sub by mutableStateOf<String?>(null)
-    var detailTab by mutableStateOf("sharpening")
-
-    /** Light › Curve: the channel shown (`parametric`, `master`, `red`, `green`, `blue`), the curves, the points while a finger moves one. */
-    var curveChannel by mutableStateOf("master")
-    var curve by mutableStateOf<ToneCurveInfo?>(null)
-    var liveCurve by mutableStateOf<List<Pair<Double, Double>>?>(null)
-    var effectsTab by mutableStateOf("effects")
-
-    /** The white balance selector is armed: the next tap on the photo picks a neutral spot. */
-    var pickingWb by mutableStateOf(false)
-
-    /** Targeted adjustment is on: a vertical drag on the photo moves `curve` (Light › Curve) or the mixer's `hue`, `sat` or `lum` (Color › Mix) there. */
-    var targeting by mutableStateOf<String?>(null)
-
-    /** Crop mode: the crop as the engine has it and the panel's tab. */
-    var crop by mutableStateOf<CropFrame?>(null)
-    var cropTab by mutableStateOf("aspect")
-
-    /**
-     * A crop frame waiting for its picture: after a turn, flip or Upright the frame takes the view
-     * render asked for at [pendingCropSeq] or later, so the two show together in one frame (an old
-     * picture under the new frame showed at the wrong size for a moment).
-     */
-    var pendingCrop: CropFrame? = null
-    var pendingCropSeq = 0L
-
-    /** The social format last picked (`ig.story`…): its name is the pill's while the crop keeps its shape. */
-    var cropFormat by mutableStateOf<String?>(null)
-
-    /** Where the history was as a mode (Crop, Profiles) opened: its Cancel takes back every step after it. */
-    internal var modeMark: ULong? = null
-
-    /** The tool open before Crop (a mode): Crop's Apply and Cancel go back to it, as the reference's. */
-    internal var toolBeforeCrop: MainTool? = null
-
-    /** Guided Upright's guides as the crop view shows them (x0, y0, x1, y1 each, normalized). */
-    var guides by mutableStateOf<List<Double>>(emptyList())
-
-    /** Remove: the spots, the one picked, the view ↔ photo map and the brush. */
-    var spots by mutableStateOf<List<SpotInfo>>(emptyList())
-    var selectedSpot by mutableStateOf<Int?>(null)
-
-    /** The picked spot's menu (a long press on a spot, or a tap on the picked one). */
-    var spotMenu by mutableStateOf(false)
-    var geometry by mutableStateOf<ViewGeometry?>(null)
-    var removeMode by mutableStateOf("remove")
-    var brushSize by mutableFloatStateOf(0.025f)
-    var brushFeather by mutableFloatStateOf(50f)
-    var brushOpacity by mutableFloatStateOf(100f)
-
-    /** Masking: the masks, the one being edited, what its panel shows (`new`, `mask`, or a section: `light`…), the brush. */
-    var masks by mutableStateOf<List<MaskInfo>>(emptyList())
-    var selectedMask by mutableStateOf<UInt?>(null)
-
-    /** The part of the edited mask its handles and tools edit (an index of its parts; −1: the mask itself). */
-    var maskPart by mutableIntStateOf(0)
-    var maskSection by mutableStateOf<String?>(null)
-    var maskErase by mutableStateOf(false)
-    var maskBrushSize by mutableFloatStateOf(0.03f)
-    // the reference's brush defaults: fully feathered, half flow
-    var maskBrushFeather by mutableFloatStateOf(100f)
-    var maskBrushFlow by mutableFloatStateOf(50f)
-
-    /** The mask tinted over the photo (the top bar's toggle). */
-    var showMaskOverlay by mutableStateOf(false)
-
-    /** The masking options sheet (the top bar's More while Masking is open). */
-    var maskOptions by mutableStateOf(false)
-
-    /** Masking's sheet over the editor: `new` (create a mask) or `list` (the photo's masks), if open. */
-    var maskPicker by mutableStateOf<String?>(null)
-
-    /** The colour or luminance range picker, while it's open (its sheet takes the rows' place). */
-    var rangePicker by mutableStateOf<RangePicker?>(null)
-
-    /** The pill under the top bar while a value's slider beside the mask part's bar is open ("Refine: +50"). */
-    var barPill by mutableStateOf<String?>(null)
-
-    /** The masks' pictures in Masking's column: what each selects, white on black (by mask id). */
-    var maskThumbs by mutableStateOf<Map<UInt, ImageBitmap>>(emptyMap())
-
-    /** A luminance range's four lightnesses while the picker's slider moves them (before the engine has them back). */
-    var liveStops by mutableStateOf<List<Double>?>(null)
-
-    /** Where the history was as Masking opened: its Cancel takes back every step after it. */
-    internal var maskingMark: ULong? = null
-
-    /** Masking's Cancel is asking whether to discard its changes. */
-    var discardMasking by mutableStateOf(false)
-
-    /** There are steps since Masking opened (its Cancel would take them back). */
-    var maskingEdited by mutableStateOf(false)
-
-    /** Masking is a mode (its Cancel and Apply where the tools were): it has masks, or changes to discard. */
-    val maskingMode: Boolean get() = tool == MainTool.MASKING && (masks.isNotEmpty() || maskingEdited)
-
-    /** Values while a finger moves them (before the engine has them back): local sliders, a shape's numbers, a dragged shape. */
-    var liveLocal by mutableStateOf<Map<String, Double>>(emptyMap())
-    var liveShape by mutableStateOf<Map<String, Double>>(emptyMap())
-    var liveShapeJson by mutableStateOf<String?>(null)
-
-    /** The profile browser's sheet over the editor: `options` (its More) or `manage` (Manage Profiles), if open. */
-    var profileSheet by mutableStateOf<String?>(null)
-
-    /** The view shows the photo uncropped (the crop tool's): its frame is drawn over it. */
-    var showingCropView by mutableStateOf(false)
-    var presetTab by mutableStateOf("lightcraft")
-    var mixerBand by mutableIntStateOf(0)
-    var gradingRange by mutableStateOf("shadows")
-    var lastPreset by mutableStateOf<PresetInfo?>(null)
-    var presetAmount by mutableFloatStateOf(100f)
-    var image by mutableStateOf<ImageBitmap?>(null)
-
-    /**
-     * Zoomed in, the part of the photo on screen rendered sharp, drawn over [image] (the reference's
-     * foreground layer over its whole-photo one): only while it belongs to the [image] shown.
-     */
-    var detail by mutableStateOf<ViewDetail?>(null)
-    var histogram by mutableStateOf<ImageHistogram?>(null)
-    var showingBefore by mutableStateOf(false)
-
-    /** View options' sheet is open over the editor. */
-    var viewOptions by mutableStateOf(false)
-
-    /** The photo's whole develop settings (JSON) as the editor opened it: Reset › To Open. */
-    var openSettings: String? = null
-
-    /** Info and rating's page is open over the editor (its More menu). */
-    var infoPage by mutableStateOf(false)
-
-    /** The preset options sheet (the top bar's More while Presets is open), Manage Presets, and the preset held. */
-    var presetOptions by mutableStateOf(false)
-    var managePresets by mutableStateOf(false)
-    var presetHeld by mutableStateOf<PresetInfo?>(null)
-
-    /** Versions' page is open over the editor (the undo card's). */
-    var versionsPage by mutableStateOf(false)
-
-    /** Copy Settings' page of settings groups is open over the editor (its More menu). */
-    var copyPicker by mutableStateOf(false)
-
-    /** Organize's album list is open over the editor (its More menu). */
-    var organize by mutableStateOf(false)
-
-    /** The photo alone on the screen (a tap on it): no bars, panel or rows, the system's bars hidden. */
-    var immersive by mutableStateOf(false)
-    var history by mutableStateOf(EditHistory(null, null))
-    var exporting by mutableStateOf(false)
-    var rendering by mutableStateOf(false)
-    internal var viewport = IntSize.Zero
-    internal var zoom = 1f
-
-    /** How far the zoomed photo is moved from the middle of the view (px). */
-    internal var pan = Offset.Zero
-
-    /** The view has the photo's own render (not a stand-in). */
-    internal var rendered = false
-
-    /** The control being dragged: an engine interaction is open for it (one undo step). */
-    internal var adjusting: String? = null
-
-    /** The crop a straighten gesture started from (rect, angle): every move works from it (issue 8). */
-    internal var straightenFrom: Pair<DoubleArray, Double>? = null
-
-    fun control(id: String): DevelopControl? = controls.firstOrNull { it.id == id }
-}
-
-/**
- * [image]: the `window` (in pixels of the zoomed frame) of the view as it would look rendered whole
- * at `frame` (the photo fitted to that size), sharp where the whole-photo render [base] is
- * magnified.
- */
-class ViewDetail(val image: ImageBitmap, val frame: IntSize, val window: IntRect, val base: ImageBitmap)
-
-private fun IntRect.covers(r: IntRect) = r.left >= left && r.top >= top && r.right <= right && r.bottom <= bottom
-
-/** Rendered images by key, at most [bytes] of them (grid thumbnails, preset and profile looks). */
-class BitmapCache(bytes: Int) {
-    private val cache = object : LruCache<String, ImageBitmap>(bytes) {
-        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
-    }
-
-    fun peek(key: String): ImageBitmap? = cache.get(key)
-
-    suspend fun load(key: String, render: suspend () -> ImageBitmap?): ImageBitmap? = peek(key) ?: render()?.also { cache.put(key, it) }
-
-    fun clear() = cache.evictAll()
-}
-
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    private val lightcraft = app as LightcraftApplication
+    internal val lightcraft = app as LightcraftApplication
 
     var engine by mutableStateOf<Engine?>(null)
         private set
@@ -325,7 +55,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var photos by mutableStateOf<List<PhotoInfo>>(emptyList())
         private set
     var importing by mutableStateOf(false)
-        private set
+        internal set
     var editor by mutableStateOf<EditorState?>(null)
         private set
     var presets by mutableStateOf<List<PresetInfo>>(emptyList())
@@ -486,81 +216,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var homeTab by mutableStateOf(prefs.getString("homeTab", "library") ?: "library")
         private set
 
-    /** What the Device tab may see of the gallery, its photos, and the album (folder) it shows (null: all). */
-    var deviceAccess by mutableStateOf(DeviceAccess.NONE)
-        private set
-    var devicePhotos by mutableStateOf<List<DevicePhoto>>(emptyList())
-        private set
-    var deviceAlbum by mutableStateOf<String?>(null)
-        private set
-
-    /** The Gallery tab's kinds of photo shown (`jpg`: JPEGs, PNGs and the like; `raw`): both at first, and again each launch. */
-    var deviceKinds by mutableStateOf(deviceKindsAll)
-        private set
-
-    /** The Gallery tab's order by the date taken: oldest first, else newest first (kept between launches). */
-    var deviceAscending by mutableStateOf(prefs.getBoolean("deviceAscending", false))
-        private set
-
-    /** The Gallery tab's headings: `none`, `year`, `month`, `day` (at first) or `hour` (kept between launches). */
-    var deviceSegment by mutableStateOf(prefs.getString("deviceSegment", "day")?.takeIf { u -> segmentUnits.any { it.first == u } } ?: "day")
-        private set
-
-    /** How large the Gallery tab's photos are (pinched, as the library's grid), kept between launches. */
-    var deviceGridSize by mutableIntStateOf(prefs.getInt("deviceGridSize", 2).coerceIn(0, GRID_SIZES.lastIndex))
-        private set
-
-    /** A kind of photo is left out. */
-    val deviceFiltered: Boolean get() = deviceKinds != deviceKindsAll
-
-    private val shownDevice = derivedStateOf {
-        val inAlbum = deviceAlbum?.let { a -> devicePhotos.filter { it.album == a } } ?: devicePhotos
-        val kinds = deviceKinds
-        val shown = if (kinds == deviceKindsAll) inAlbum else inAlbum.filter { deviceKind(it) in kinds }
-        if (deviceAscending) shown.asReversed() else shown
-    }
-
-    /** The Gallery tab's photos: its folder's, of the kinds shown, by the date taken. */
-    val shownDevicePhotos: List<DevicePhoto> get() = shownDevice.value
-
-    /** Show or leave out a kind of photo ([deviceKindsAll]); the last one shown stays. */
-    fun toggleDeviceKind(kind: String) {
-        val next = if (kind in deviceKinds) deviceKinds - kind else deviceKinds + kind
-        if (next.isNotEmpty()) deviceKinds = next
-    }
-
-    fun clearDeviceFilter() {
-        deviceKinds = deviceKindsAll
-    }
-
-    fun toggleDeviceOrder() {
-        deviceAscending = !deviceAscending
-        prefs.edit().putBoolean("deviceAscending", deviceAscending).apply()
-    }
-
-    fun setDeviceSegments(unit: String) {
-        deviceSegment = unit
-        prefs.edit().putString("deviceSegment", unit).apply()
-    }
-
-    fun stepDeviceGridSize(by: Int) {
-        val next = (deviceGridSize + by).coerceIn(0, GRID_SIZES.lastIndex)
-        if (next == deviceGridSize) return
-        deviceGridSize = next
-        prefs.edit().putInt("deviceGridSize", next).apply()
-    }
-
-    /** The gallery's thumbnails. */
-    private val deviceThumbs = BitmapCache(32 shl 20)
-
     /** Select mode (batch edit): the photos picked, by id. */
     var selecting by mutableStateOf(false)
-        private set
+        internal set
     var selected by mutableStateOf<Set<ULong>>(emptySet())
         private set
-
-    /** Photos (and looks, and sizes) already prepared for the editor. */
-    private val prefetched = HashSet<String>()
 
     /** Grid thumbnails by photo and look (an edit is a new key). */
     val thumbnails = BitmapCache(48 shl 20)
@@ -569,17 +229,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val looks = BitmapCache(32 shl 20)
     val messages = Channel<UiMessage>(Channel.BUFFERED)
 
-    private data class ViewRequest(val photo: ULong, val width: Int, val height: Int, val draft: Boolean, val before: Boolean, val crop: Boolean, val mask: MaskOverlay?, val seq: Long)
-
-    /** The part of the zoomed view to render sharp over [base] (see [ViewDetail]). */
-    private class DetailRequest(val photo: ULong, val frame: IntSize, val window: IntRect, val before: Boolean, val mask: MaskOverlay?, val base: ImageBitmap)
-
-    /** The latest view the editor wants: a busy render loop skips straight to the newest. */
-    private val viewRequests = MutableStateFlow<ViewRequest?>(null)
-    private var requestSeq = 0L
-
-    /** The latest sharp part a zoomed view wants (null: none). */
-    private val detailRequests = MutableStateFlow<DetailRequest?>(null)
+    // the parts of the screens with work of their own
+    val gallery = DeviceGallery(this, prefs)
+    val masking = MaskEditor(this, prefs)
+    val cropping = CropEditor(this)
+    val spots = SpotEditor(this)
+    val renderer = ViewRenderer(this)
+    val slides = SlideshowPlayer(this, prefs)
 
     init {
         viewModelScope.launch {
@@ -597,14 +253,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         presets = pr
                         profiles = pf
                     }
-                    launch { renderDetails(e) }
-                    renderViews(e)
+                    launch { renderer.renderDetails(e) }
+                    renderer.renderViews(e)
                 }
                 .onFailure { loadError = it.message ?: it.toString() }
         }
     }
 
-    private fun say(text: String?, actionLabel: String? = null, action: (() -> Unit)? = null) {
+    internal fun say(text: String?, actionLabel: String? = null, action: (() -> Unit)? = null) {
         messages.trySend(UiMessage(text ?: "Something went wrong", actionLabel, action))
     }
 
@@ -783,217 +439,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A photo the camera app has just written to [file] (one of ours): moved into the library. */
     fun importShot(file: File) = importFiles { listOf(file) }
 
-    /** The Gallery tab's photos chosen in select mode (the tab's own choice, by the gallery's ids). */
-    var deviceSelected by mutableStateOf<Set<Long>>(emptySet())
-        private set
-
-    /** A long press on a gallery photo: select mode, with it chosen. */
-    fun startDeviceSelecting(p: DevicePhoto) {
-        selecting = true
-        deviceSelected = setOf(p.id)
-    }
-
-    fun toggleDevice(p: DevicePhoto) {
-        deviceSelected = if (p.id in deviceSelected) deviceSelected - p.id else deviceSelected + p.id
-    }
-
-    /** Select every gallery photo shown (the select bar's overflow). */
-    fun selectAllDevice() {
-        selecting = true
-        deviceSelected = shownDevicePhotos.map { it.id }.toSet()
-    }
-
-    fun selectNoDevice() {
-        deviceSelected = emptySet()
-    }
-
-    /** A heading tapped while choosing: its photos chosen, or (all of them chosen) not. */
-    fun toggleDeviceGroup(photos: List<DevicePhoto>) {
-        val ids = photos.map { it.id }.toSet()
-        deviceSelected = if (deviceSelected.containsAll(ids)) deviceSelected - ids else deviceSelected + ids
-    }
-
-    /** Grid Settings' Select: select mode with nothing chosen yet. */
-    fun startDeviceSelectingNone() {
-        selecting = true
-        deviceSelected = emptySet()
-    }
-
-    private fun chosenDevicePhotos() = shownDevicePhotos.filter { it.id in deviceSelected }
-
     /** Whether Import asks where to (the library, or an album too): only once the library has an album. */
     val importAsksAlbum: Boolean get() = overview?.albums.orEmpty().any { !it.smart && !it.folder }
-
-    /** Select mode's Import on the Gallery tab: the chosen photos into the library (and into [album]). */
-    fun importDeviceSelected(album: AlbumInfo? = null) = importDevice(chosenDevicePhotos()) { album?.id }
-
-    /** Import into a new album named [name]: the photos first (and the duplicate question), then the album. */
-    fun importDeviceSelectedToNewAlbum(name: String) {
-        if (name.isBlank()) return
-        importDevice(chosenDevicePhotos()) { e ->
-            val made = runCatching { JSONObject(e.command { execute("album.create", JSONObject().put("name", name.trim()).toString()) }).optLong("id", -1L) }.getOrDefault(-1L)
-            if (made < 0) {
-                say("The album couldn't be made")
-                null
-            } else {
-                made.toULong()
-            }
-        }
-    }
-
-    /** The question Import asks when some chosen photos are in the library already: those photos, and whether all are. */
-    class DuplicateQuestion(val photos: List<DevicePhoto>, val all: Boolean, val answer: (Boolean?) -> Unit)
-
-    var duplicateQuestion by mutableStateOf<DuplicateQuestion?>(null)
-        private set
-
-    /**
-     * Import [photos] from the gallery: each is copied in; any the library has already (the same
-     * file) are asked about once for all: import them as photos of their own, skip them (and import
-     * the rest), or (when every one is) cancel. Then into the album [album] gives, if any.
-     */
-    private fun importDevice(photos: List<DevicePhoto>, album: suspend (Engine) -> ULong?) {
-        if (photos.isEmpty() || importing) return
-        endSelecting()
-        viewModelScope.launch {
-            val e = lightcraft.engine.await().getOrNull() ?: return@launch
-            importing = true
-            val staged = withContext(Dispatchers.IO) {
-                photos.mapNotNull { p -> PhotoFiles.stage(getApplication(), listOf(p.uri), e.stagingDir).firstOrNull()?.let { p to it } }
-            }
-            // the copies the library has already (by content), by file name (each copy's is its own)
-            val same = runCatching {
-                val r = JSONObject(e.command { execute("library.importPreview", JSONObject().put("paths", JSONArray(staged.map { it.second.absolutePath })).toString()) })
-                val c = r.optJSONArray("candidates") ?: JSONArray()
-                (0 until c.length()).mapNotNull { i -> c.optJSONObject(i)?.takeIf { it.has("duplicate") }?.optString("path")?.let { File(it).name } }.toSet()
-            }.getOrDefault(emptySet())
-            importing = false
-            val dups = staged.filter { it.second.name in same }
-            val take: Boolean? = if (dups.isEmpty()) {
-                false
-            } else {
-                kotlinx.coroutines.suspendCancellableCoroutine { k -> duplicateQuestion = DuplicateQuestion(dups.map { it.first }, dups.size == staged.size) { a -> if (k.isActive) k.resumeWith(Result.success(a)) } }
-            }
-            duplicateQuestion = null
-            val files = when (take) {
-                null -> emptyList()
-                true -> staged.map { it.second }
-                false -> staged.filter { it.second.name !in same }.map { it.second }
-            }
-            withContext(Dispatchers.IO) { (staged.map { it.second } - files.toSet()).forEach { it.delete() } }
-            if (staged.isEmpty()) say("Import failed: the selected files couldn't be read")
-            if (files.isEmpty()) return@launch
-            importFiles(album(e), duplicates = take == true) { files }
-        }
-    }
-
-    /** Select mode's Share on the Gallery tab: the chosen photos as they are, to one share sheet. */
-    fun shareDeviceSelected() {
-        val uris = chosenDevicePhotos().map { it.uri }
-        if (uris.isEmpty()) return
-        runCatching { PhotoFiles.shareMany(getApplication(), uris, "image/*") }.onFailure { say(it.message) }
-    }
-
-    /** Delete from the gallery without asking first (the question's "Don't ask again"), kept between launches. */
-    var deviceDeleteUnasked by mutableStateOf(prefs.getBoolean("deviceDeleteUnasked", false))
-        private set
-
-    fun stopAskingBeforeDelete(on: Boolean) {
-        deviceDeleteUnasked = on
-        prefs.edit().putBoolean("deviceDeleteUnasked", on).apply()
-    }
-
-    /**
-     * Deleting gallery photos: the photos, cut into the batches the system is asked about (up to
-     * [DELETE_BATCH] each; Android 10 asks about each photo it won't let go of), how far it got, and
-     * (once over) the outcome.
-     */
-    class DeviceDeletion(val uris: List<Uri>, val batches: List<List<Uri>>) {
-        var batch by mutableIntStateOf(0)
-        /** Answers so far (each asks for the next request). */
-        var answers by mutableIntStateOf(0)
-        /** Android 10: the photo of the batch the system is asking about. */
-        var pending: Uri? = null
-        var stopped by mutableStateOf(false)
-        var finishing = false
-        var done by mutableStateOf(false)
-        var deleted by mutableIntStateOf(0)
-    }
-
-    var deviceDeletion by mutableStateOf<DeviceDeletion?>(null)
-        private set
-
-    /** Select mode's Delete on the Gallery tab (after its question, unless that's turned off): the chosen photos, batch by batch. */
-    fun startDeviceDelete() {
-        val uris = chosenDevicePhotos().map { it.uri }
-        if (uris.isEmpty()) return
-        deviceDeletion = DeviceDeletion(uris, uris.chunked(DELETE_BATCH))
-    }
-
-    /** The system's request for the deletion's next batch (null: nothing to ask; the deletion moves on by itself). */
-    fun nextDeleteRequest(): android.content.IntentSender? {
-        val d = deviceDeletion ?: return null
-        val resolver = getApplication<Application>().contentResolver
-        while (!d.finishing) {
-            val batch = d.batches.getOrNull(d.batch) ?: return finishDelete(d)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                return runCatching { android.provider.MediaStore.createDeleteRequest(resolver, batch).intentSender }.getOrElse {
-                    d.batch++
-                    null
-                } ?: continue
-            }
-            // Android 10: one by one, asking the person about each the system won't let go of
-            var asked: android.content.IntentSender? = null
-            for (uri in batch.dropWhile { d.pending != null && it != d.pending }) {
-                try {
-                    resolver.delete(uri, null, null)
-                } catch (x: android.app.RecoverableSecurityException) {
-                    d.pending = uri
-                    asked = x.userAction.actionIntent.intentSender
-                    break
-                } catch (_: Exception) {
-                }
-            }
-            if (asked != null) return asked
-            d.pending = null
-            d.batch++
-        }
-        return null
-    }
-
-    /** The system's answer about the current batch: on to the next, or (refused) stop there. */
-    fun deleteBatchAnswered(ok: Boolean) {
-        val d = deviceDeletion ?: return
-        d.answers++
-        if (!ok) {
-            d.stopped = true
-            finishDelete(d)
-            return
-        }
-        // Android 10: the photo asked about may go now; the batch goes on from it
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
-        d.batch++
-    }
-
-    private fun finishDelete(d: DeviceDeletion): android.content.IntentSender? {
-        if (d.finishing) return null
-        d.finishing = true
-        val resolver = getApplication<Application>().contentResolver
-        viewModelScope.launch {
-            // what's gone is what the gallery no longer has
-            d.deleted = withContext(Dispatchers.IO) {
-                d.uris.count { uri -> runCatching { resolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns._ID), null, null, null)?.use { it.count == 0 } ?: true }.getOrDefault(false) }
-            }
-            d.done = true
-            if (d.deleted > 0) endSelecting()
-            refreshDevice()
-        }
-        return null
-    }
-
-    fun closeDeviceDeletion() {
-        deviceDeletion = null
-    }
 
     /** Open a photo picked with another app (or the system's picker) from the Gallery tab's folders, as a gallery photo. */
     fun openPickedPhoto(uri: Uri) {
@@ -1004,7 +451,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Something to tell the person, from outside the view model (the camera couldn't open, say). */
     fun tell(text: String) = say(text)
 
-    private fun importFiles(album: ULong? = null, duplicates: Boolean = false, stage: (Engine) -> List<File>) {
+    internal fun importFiles(album: ULong? = null, duplicates: Boolean = false, stage: (Engine) -> List<File>) {
         viewModelScope.launch {
             val e = lightcraft.engine.await().getOrNull() ?: return@launch
             importing = true
@@ -1038,96 +485,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ------------------------------------------------------------------ slideshow
-
-    /** The slideshow's photo (an index into [photos]), or null when it isn't running; what it shows. */
-    var slideshow by mutableStateOf<Int?>(null)
-        private set
-    var slideshowImage by mutableStateOf<ImageBitmap?>(null)
-        private set
-    private var slideSize = IntSize.Zero
-
-    /** The grid's photos full screen, from the first (more › slideshow), or from [photo] (the editor's Start Slideshow). */
-    fun startSlideshow(photo: ULong? = null) {
-        if (photos.isEmpty()) return
-        endSelecting()
-        val first = photo?.let { id -> photos.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
-        slideshowImage = null
-        slideshow = first
-        showSlide(first)
-    }
-
-    fun stopSlideshow() {
-        slideshow = null
-        slideshowImage = null
-    }
-
-    /** The next (+1) or previous (−1) photo, wrapping. */
-    fun stepSlideshow(step: Int) {
-        val i = slideshow ?: return
-        val n = photos.size
-        if (n == 0) return stopSlideshow()
-        val next = ((i + step) % n + n) % n
-        slideshow = next
-        showSlide(next)
-    }
-
-    fun onSlideshowSize(size: IntSize) {
-        if (size == slideSize) return
-        slideSize = size
-        slideshow?.let { showSlide(it) }
-    }
-
-    /** Photo [i]: its grid thumbnail at once, then its render at the screen's size; the next one rendered ahead. */
-    private fun showSlide(i: Int) {
-        val e = engine ?: return
-        val p = photos.getOrNull(i) ?: return
-        thumbnails.peek(thumbnailKey(p))?.let { slideshowImage = it }
-        val size = slideSize.takeIf { it.width > 0 && it.height > 0 } ?: return
-        viewModelScope.launch {
-            val img = withContext(e.viewRenders) {
-                runCatching { e.session.renderView(p.id, size.width.toUInt(), size.height.toUInt(), false, false, null).toImageBitmap() }.getOrNull()
-            }
-            if (slideshow == i && img != null) slideshowImage = img
-            photos.getOrNull((i + 1) % photos.size)?.let { n ->
-                launch(e.prefetch) { runCatching { e.session.prefetchView(n.id, size.width.toUInt(), size.height.toUInt()) } }
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ the phone's gallery
 
     fun showHomeTab(tab: String) {
         homeTab = tab
         prefs.edit().putString("homeTab", tab).apply()
         endSelecting()
-        if (tab == "device") refreshDevice()
+        if (tab == "device") gallery.refreshDevice()
     }
-
-    fun showDeviceAlbum(album: String?) {
-        deviceAlbum = album
-    }
-
-    /** Read the gallery again: when the tab shows, after the permission changes, back in the app. */
-    fun refreshDevice() {
-        val app = getApplication<Application>()
-        val access = DeviceMedia.access(app)
-        deviceAccess = access
-        if (access == DeviceAccess.NONE) {
-            devicePhotos = emptyList()
-            return
-        }
-        viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { runCatching { DeviceMedia.load(app) }.getOrDefault(emptyList()) }
-            devicePhotos = list
-            if (deviceAlbum != null && list.none { it.album == deviceAlbum }) deviceAlbum = null
-        }
-    }
-
-    fun peekDeviceThumbnail(p: DevicePhoto): ImageBitmap? = deviceThumbs.peek("${p.id}")
-
-    suspend fun deviceThumbnail(p: DevicePhoto): ImageBitmap? =
-        deviceThumbs.load("${p.id}") { withContext(Dispatchers.IO) { DeviceMedia.thumbnail(getApplication(), p, THUMB_EDGE)?.asImageBitmap() } }
 
     /**
      * Open a photo of the phone's gallery in the editor. LightCraft edits what's in its library, so
@@ -1277,7 +642,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         segmentBy = unit
         prefs.edit().putString("segmentBy", unit).apply()
     }
-
 
     /** A new album named [name], with the selected photos in it when selecting. */
     fun createAlbum(name: String) {
@@ -1498,7 +862,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun endSelecting() {
         selecting = false
         selected = emptySet()
-        deviceSelected = emptySet()
+        gallery.selectNoDevice()
         addTarget = null
     }
 
@@ -1566,7 +930,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** An album's Slideshow: the album shows, then its photos play. */
-    fun albumSlideshow(a: AlbumInfo) = showView(LibraryView.album(a.id, a.name)) { startSlideshow() }
+    fun albumSlideshow(a: AlbumInfo) = showView(LibraryView.album(a.id, a.name)) { slides.startSlideshow() }
 
     fun toggleSelected(id: ULong) {
         selected = if (id in selected) selected - id else selected + id
@@ -1721,18 +1085,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         deleteSelectedPermanently()
     }
 
-    /** How the slideshow moves from photo to photo (`none`, `fade`, `wipe`, `flip`) and how long each stays (s), kept between launches. */
-    var slideTransition by mutableStateOf(prefs.getString("slideTransition", "fade") ?: "fade")
-        private set
-    var slideSeconds by mutableStateOf(prefs.getInt("slideSeconds", 4))
-        private set
-
-    fun setSlideshow(transition: String = slideTransition, seconds: Int = slideSeconds) {
-        slideTransition = transition
-        slideSeconds = seconds.coerceIn(1, 10)
-        prefs.edit().putString("slideTransition", slideTransition).putInt("slideSeconds", slideSeconds).apply()
-    }
-
     /** Deleted's Delete: the photos go for good, the library's copies of them too (nothing on the phone takes it back). */
     fun deleteSelectedPermanently() {
         val e = engine ?: return
@@ -1843,20 +1195,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
                 .onSuccess { ed.update(it) }
                 .onFailure { say("Can't open ${p.fileName}: ${it.message}") }
-            requestView()
+            renderer.requestView()
         }
-    }
-
-    /** What an edit can change, read back from the engine in one go. */
-    private class Snapshot(val controls: List<DevelopControl>, val state: DevelopState?, val history: EditHistory, val info: PhotoInfo?)
-
-    private fun MobileSession.snapshot(id: ULong) = Snapshot(developControls(), developState(), history(), photo(id))
-
-    private fun EditorState.update(s: Snapshot) {
-        controls = s.controls
-        state = s.state
-        history = s.history
-        s.info?.let { info = it }
     }
 
     /** Back: out of Profiles, a range picker or Masking (as Cancel), out of a sub-panel, off the white balance selector, then out of the editor. */
@@ -1864,9 +1204,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ed = editor ?: return
         when {
             ed.immersive -> ed.immersive = false
-            ed.tool == MainTool.CROP -> cancelCrop()
-            ed.rangePicker != null -> cancelRangePicker()
-            ed.maskingMode -> cancelMasking()
+            ed.tool == MainTool.CROP -> cropping.cancelCrop()
+            ed.rangePicker != null -> masking.cancelRangePicker()
+            ed.maskingMode -> masking.cancelMasking()
             ed.section == EditSection.PROFILES && ed.tool == MainTool.EDIT -> cancelProfiles()
             ed.targeting != null -> ed.targeting = null
             ed.sub != null -> ed.sub = null
@@ -1893,142 +1233,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onViewport(size: IntSize) {
-        val ed = editor ?: return
-        if (size == ed.viewport) return
-        ed.viewport = size
-        requestView()
-    }
-
-    /**
-     * The photo settled at [zoom], moved by [pan] (a pinch, a drag or a double-tap ended): zoomed in,
-     * the part on screen is rendered sharp over the whole photo (the reference's two layers), so a
-     * zoomed view costs what the screen shows, whatever the zoom.
-     */
-    fun onViewMoved(zoom: Float, pan: Offset) {
-        val ed = editor ?: return
-        ed.zoom = zoom.coerceAtLeast(1f)
-        ed.pan = pan
-        requestDetail()
-    }
-
-    fun showBefore(before: Boolean) {
-        val ed = editor ?: return
-        if (ed.showingBefore == before) return
-        ed.showingBefore = before
-        requestView()
-    }
-
-    private fun requestView(draft: Boolean = false) {
-        val ed = editor ?: return
-        val vp = ed.viewport
-        if (vp.width <= 0 || vp.height <= 0) return
-        // the whole photo at the view's size (zoomed in, [requestDetail] adds the part on screen);
-        // drafts (slider drags) at 0.6 of it, like the desktop loupe
-        val scale = if (draft) 0.6f else 1f
-        val w = (vp.width * scale).roundToInt().coerceAtLeast(1)
-        val h = (vp.height * scale).roundToInt().coerceAtLeast(1)
-        val mask = viewMask(ed)
-        // Crop's Aspect shows the whole photo under its frame; its Geometry, the photo as it comes out
-        // Guided Upright draws its guides on the photo as the crop tool shows it
-        val cropView = ed.tool == MainTool.CROP && (ed.cropTab != "geometry" || ed.state?.upright == "guided")
-        viewRequests.value = ViewRequest(ed.photoId, w, h, draft, ed.showingBefore && ed.tool != MainTool.CROP, cropView, mask, ++requestSeq)
-    }
-
-    /** The mask the view shows over the photo, as the masking options ask (none outside Masking). */
-    private fun viewMask(ed: EditorState): MaskOverlay? = ed.selectedMask.takeIf { ed.tool == MainTool.MASKING && ed.showMaskOverlay }
-        // Color Overlay draws as the reference's does (the engine's `tint`)
-        ?.let { MaskOverlay(it, if (maskOverlayMode == "color") "tint" else maskOverlayMode, maskOverlayColor.toUInt(), maskOverlayOpacity.toUByte()) }
-
-    /**
-     * Zoomed in, ask for the part of the photo on screen at the zoom (never past the photo's own
-     * pixels: beyond 100 % it is magnified), to draw sharp over the whole-photo render.
-     */
-    private fun requestDetail() {
-        val ed = editor ?: return
-        val base = ed.image
-        val vp = ed.viewport
-        val wanted = base?.takeIf { !ed.showingCropView && ed.tool != MainTool.CROP }
-            ?.let { detailWindow(vp, IntSize(it.width, it.height), ed.info.width.toInt(), engine?.zoomEdge ?: 2560, ed.zoom, ed.pan) }
-        if (base == null || wanted == null) {
-            detailRequests.value = null
-            ed.detail = null
-            return
-        }
-        val (frame, rect) = wanted
-        val current = ed.detail
-        // what is on screen is already there
-        if (current != null && current.base === base && current.frame == frame && current.window.covers(rect)) return
-        detailRequests.value = DetailRequest(ed.photoId, frame, rect, ed.showingBefore, viewMask(ed), base)
-    }
-
-    private suspend fun renderDetails(e: Engine) {
-        detailRequests.filterNotNull().collect { req ->
-            val ed = editor?.takeIf { it.photoId == req.photo && it.image === req.base } ?: return@collect
-            val w = req.window
-            val image = withContext(e.viewRenders) {
-                runCatching {
-                    e.session.renderViewWindow(
-                        req.photo, req.frame.width.toUInt(), req.frame.height.toUInt(),
-                        w.left.toUInt(), w.top.toUInt(), w.width.toUInt(), w.height.toUInt(), req.before, req.mask,
-                    )?.toImageBitmap()
-                }.getOrNull()
-            }
-            // (a failed or refused window leaves the whole photo, magnified: never a blank view)
-            if (editor === ed && ed.image === req.base && detailRequests.value === req) {
-                ed.detail = image?.let { ViewDetail(it, req.frame, IntRect(w.left, w.top, w.left + it.width, w.top + it.height), req.base) }
-            }
-        }
-    }
-
-    private suspend fun renderViews(e: Engine) {
-        viewRequests.filterNotNull().collect { req ->
-            val ed = editor?.takeIf { it.photoId == req.photo } ?: return@collect
-            ed.rendering = true
-            val result = withContext(e.viewRenders) {
-                runCatching {
-                    val img = if (req.crop) {
-                        e.session.renderCropView(req.photo, req.width.toUInt(), req.height.toUInt(), req.draft)
-                    } else {
-                        e.session.renderView(req.photo, req.width.toUInt(), req.height.toUInt(), req.draft, req.before, req.mask)
-                    }
-                    img.histogram to img.toImageBitmap()
-                }
-            }
-            if (editor === ed) {
-                result
-                    .onSuccess { (histogram, bitmap) ->
-                        ed.image = bitmap
-                        // zoomed in, the part on screen again, of this render (a draft's comes with the next)
-                        if (!req.draft) requestDetail()
-                        ed.histogram = histogram
-                        ed.rendered = true
-                        ed.showingCropView = req.crop
-                        takePendingCrop(ed, req.seq)
-                        if (!req.draft && !req.before && !req.crop && ed.adjusting == null) prefetchNeighbours(e, ed, req.width, req.height)
-                    }
-                    .onFailure {
-                        takePendingCrop(ed, req.seq)
-                        if (!req.draft) say("Can't show ${ed.info.fileName}: ${it.message}")
-                    }
-                ed.rendering = false
-            }
-        }
-    }
-
-    /**
-     * Once a photo is on screen, get its neighbours in grid order ready in the background (source
-     * decoded, view rendered and cached), as the desktop does, so swiping to them is instant.
-     */
-    private fun prefetchNeighbours(e: Engine, ed: EditorState, width: Int, height: Int) {
-        val i = photos.indexOfFirst { it.id == ed.photoId }
-        if (i < 0) return
-        for (n in listOfNotNull(photos.getOrNull(i + 1), photos.getOrNull(i - 1))) {
-            if (!prefetched.add("${n.id}:${n.settingsHash}:${width}x$height")) continue
-            viewModelScope.launch(e.prefetch) { runCatching { e.session.prefetchView(n.id, width.toUInt(), height.toUInt()) } }
-        }
-    }
-
     /** The library photo a swipe in the editor would open (+1 next, −1 previous), for its preview; none for a gallery photo. */
     fun neighbourInfo(step: Int): PhotoInfo? {
         val ed = editor ?: return null
@@ -2042,7 +1246,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ed = editor ?: return false
         val origin = ed.device
         if (origin != null) {
-            val shown = shownDevicePhotos
+            val shown = gallery.shownDevicePhotos
             val i = shown.indexOfFirst { it.id == origin.photo.id }
             return i >= 0 && shown.getOrNull(i + step) != null
         }
@@ -2054,7 +1258,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ed = editor ?: return
         val origin = ed.device
         if (origin != null) {
-            val shown = shownDevicePhotos
+            val shown = gallery.shownDevicePhotos
             val i = shown.indexOfFirst { it.id == origin.photo.id }
             val next = shown.getOrNull(i + step) ?: return
             if (i < 0 || importing) return
@@ -2088,8 +1292,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ed.tool = tool
             markMode(ed)
             ed.zoom = 1f
-            refreshCrop()
-            requestView()
+            cropping.refreshCrop()
+            renderer.requestView()
             return
         }
         if (tool == MainTool.MASKING) {
@@ -2101,9 +1305,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ed.maskingMark = null
                 ed.maskingEdited = false
                 engine?.let { e -> viewModelScope.launch { runCatching { e.command { historyDepth() } }.onSuccess { ed.maskingMark = it } } }
-                refreshMasks()
+                masking.refreshMasks()
             }
-            requestView()
+            renderer.requestView()
             return
         }
         if (tool == MainTool.REMOVE) {
@@ -2111,595 +1315,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ed.selectedSpot = null
             if (ed.tool == tool) {
                 ed.zoom = 1f
-                refreshSpots()
+                spots.refreshSpots()
             }
-            requestView()
+            renderer.requestView()
             return
         }
         ed.tool = if (ed.tool == tool) null else tool
-    }
-
-    /** Crop's tab: Aspect (the frame over the whole photo) or Geometry (the photo alone, as the reference's). */
-    fun setCropTab(tab: String) {
-        val ed = editor ?: return
-        if (ed.cropTab == tab) return
-        ed.cropTab = tab
-        requestView()
-    }
-
-    private fun refreshCrop() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        viewModelScope.launch { runCatching { e.command { cropFrame(ed.photoId) } }.onSuccess { ed.crop = it } }
-    }
-
-    private fun refreshSpots() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        viewModelScope.launch {
-            runCatching { e.command { Triple(spots(ed.photoId), selectedSpot(), viewGeometry(ed.photoId)) } }.onSuccess { (sp, sel, g) ->
-                ed.spots = sp
-                ed.selectedSpot = sel?.toInt()?.takeIf { it < sp.size }
-                ed.geometry = g
-            }
-        }
-    }
-
-    /** Read the photo's masks again ([lastPart]: edit the edited mask's newest part). */
-    private fun refreshMasks(lastPart: Boolean = false) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        viewModelScope.launch {
-            runCatching { e.command { Triple(masks(ed.photoId), selectedMask(), viewGeometry(ed.photoId)) to historyDepth() } }.onSuccess { (t, depth) ->
-                val (ms, sel, g) = t
-                ed.maskingEdited = ed.maskingMark.let { it != null && it != depth }
-                ed.masks = ms
-                ed.selectedMask = sel?.takeIf { s -> ms.any { it.id == s } } ?: ms.firstOrNull()?.id
-                ed.geometry = g
-                if (ms.isEmpty() && ed.maskSection != null) ed.maskSection = null
-                val parts = ms.firstOrNull { it.id == ed.selectedMask }?.components?.size ?: 0
-                ed.maskPart = when {
-                    lastPart -> (parts - 1).coerceAtLeast(0)
-                    // the mask itself stays edited
-                    ed.maskPart < 0 -> -1
-                    else -> ed.maskPart.coerceIn(0, (parts - 1).coerceAtLeast(0))
-                }
-                refreshMaskThumbs(ed)
-            }
-        }
-    }
-
-    private var maskThumbRound = 0
-    private val MASK_THUMB_EDGE = 104
-
-    /** Render the masks' pictures again (the latest call's only), as the reference's column shows them. */
-    private fun refreshMaskThumbs(ed: EditorState) {
-        val e = engine ?: return
-        val round = ++maskThumbRound
-        val ids = ed.masks.map { it.id }
-        viewModelScope.launch {
-            val thumbs = withContext(e.looks) {
-                ids.mapNotNull { id ->
-                    if (round != maskThumbRound) return@withContext null
-                    runCatching { e.session.renderMaskThumbnail(ed.photoId, id, MASK_THUMB_EDGE.toUInt()).toImageBitmap() }.getOrNull()?.let { id to it }
-                }
-            } ?: return@launch
-            if (round == maskThumbRound && editor === ed) ed.maskThumbs = thumbs.toMap()
-        }
-    }
-
-    /** Masking's round button: no masks yet, create one; else the photo's masks. */
-    fun openMaskPicker() {
-        val ed = editor ?: return
-        ed.maskPicker = if (ed.masks.isEmpty()) "new" else "list"
-    }
-
-    /** A section of Masking's row: the edited mask's sliders of it (again: closed); no mask yet, create one. */
-    fun selectMaskSection(section: String) {
-        val ed = editor ?: return
-        if (ed.selectedMask == null) {
-            ed.maskPicker = "new"
-            return
-        }
-        ed.maskSection = if (ed.maskSection == section) null else section
-    }
-
-    /** Edit mask [id] itself (its picture in the column; its parts are picked under it). */
-    fun selectMask(id: UInt) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        ed.selectedMask = id
-        ed.maskPart = -1
-        viewModelScope.launch {
-            runCatching { e.command { execute("mask.select", JSONObject().put("id", id.toLong()).toString()) } }
-            if (ed.showMaskOverlay) requestView()
-        }
-    }
-
-    /** A shape of [kind] placed in the middle of the view (radial and linear; the others are painted or picked on the photo). */
-    private fun shapeParams(ed: EditorState, kind: String): JSONObject {
-        val toPhoto = ed.geometry?.let { Affine.of(it.toPhoto) }
-        fun at(u: Double, v: Double): org.json.JSONArray {
-            val (x, y) = toPhoto?.apply(u, v) ?: (u to v)
-            return org.json.JSONArray().put(x).put(y)
-        }
-        val params = JSONObject().put("kind", kind)
-        when (kind) {
-            "radial" -> params.put("center", at(0.5, 0.5)).put("rx", 0.2).put("ry", 0.15)
-            "linear" -> params.put("start", at(0.5, 0.25)).put("end", at(0.5, 0.6))
-        }
-        return params
-    }
-
-    /** A new mask of [kind] (brush, linear, radial, placed in the middle of the view; a colour or luminance range, picked next). */
-    fun addMask(kind: String) {
-        val ed = editor ?: return
-        if (kind == "colorRange" || kind == "luminanceRange") return startRangeMask(kind, null)
-        val params = shapeParams(ed, kind)
-        ed.maskPicker = null
-        ed.maskPart = 0
-        edit(after = {
-            refreshMasks()
-            showNewMask(ed)
-        }) { it.execute("mask.add", params.toString()) }
-    }
-
-    /** A part of [kind] added to the edited mask ([op] `add`) or taken from it (`subtract`); then it's the part edited. */
-    fun addMaskPart(op: String, kind: String) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        if (kind == "colorRange" || kind == "luminanceRange") return startRangeMask(kind, op)
-        val params = shapeParams(ed, kind).put("id", mask.toLong()).put("op", op)
-        ed.maskPicker = null
-        edit(after = {
-            refreshMasks(lastPart = true)
-            showNewMask(ed)
-        }) { it.execute("mask.addComponent", params.toString()) }
-    }
-
-    /**
-     * A new colour or luminance range mask ([op] null) or part (`add`, `subtract`), then its picker,
-     * as the reference's: the part and what's picked for it are one step, the picker's Cancel takes
-     * them back.
-     */
-    private fun startRangeMask(kind: String, op: String?) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val params = JSONObject().put("kind", kind)
-        // a luminance range starts as the whole scale (0 / 0 to 100 / 100), ranked: by rank in the
-        // photo's own luminance (both as the reference's)
-        if (kind == "luminanceRange") params.put("lo", 0.0).put("hi", 1.0).put("loFeather", 0.0).put("hiFeather", 0.0).put("ranked", true)
-        // a colour range selects by hue first (lightness counting little), as the reference's
-        if (kind == "colorRange") params.put("hueFirst", true)
-        if (op != null) params.put("id", (ed.selectedMask ?: return).toLong()).put("op", op)
-        ed.maskPicker = null
-        viewModelScope.launch {
-            runCatching {
-                e.command {
-                    val mark = historyDepth()
-                    beginAdjustment(kindLabel(kind))
-                    execute(if (op == null) "mask.add" else "mask.addComponent", params.toString())
-                    Triple(mark, masks(ed.photoId), selectedMask() to viewGeometry(ed.photoId))
-                }
-            }.onSuccess { (mark, ms, sg) ->
-                ed.masks = ms
-                ed.geometry = sg.second
-                val m = ms.firstOrNull { it.id == sg.first } ?: return@onSuccess
-                val part = m.components.size - 1
-                ed.selectedMask = m.id
-                ed.maskPart = part
-                // in the mode last used, as the reference's
-                ed.rangePicker = RangePicker(kind, m.id, part, creating = true, mode = pickerMode, ring = null, area = null).also { it.mark = mark }
-                requestView()
-            }.onFailure { say(it.message) }
-        }
-    }
-
-    /** The edited part's Pick: its picker again, at the point or over the area it last picked; Cancel puts it back as it was. */
-    fun repickPart() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val mask = ed.masks.firstOrNull { it.id == ed.selectedMask } ?: return
-        val i = ed.maskPart
-        val part = mask.components.getOrNull(i)?.takeIf { it.kind == "colorRange" || it.kind == "luminanceRange" } ?: return
-        val picked = runCatching { JSONObject(part.shape).optJSONArray("picked") }.getOrNull()
-        val pts = (0 until (picked?.length() ?: 0)).mapNotNull { k -> picked?.optJSONObject(k)?.let { it.optDouble("x") to it.optDouble("y") } }
-        val area = pts.takeIf { it.size == 2 }?.let { listOf(it[0].first, it[0].second, it[1].first, it[1].second) }
-        // an area's ring (should the mode change) is in its middle
-        val ring = area?.let { ((it[0] + it[2]) / 2) to ((it[1] + it[3]) / 2) } ?: pts.firstOrNull()
-        val picker = RangePicker(part.kind, mask.id, i, creating = false, mode = if (area != null) "area" else "point", ring = ring, area = area)
-        ed.rangePicker = picker
-        ed.maskSection = null
-        viewModelScope.launch {
-            runCatching {
-                e.command {
-                    val mark = historyDepth()
-                    beginAdjustment(kindLabel(part.kind))
-                    mark
-                }
-            }.onSuccess { picker.mark = it }
-        }
-        showNewMask(ed)
-    }
-
-    /** The range picker's Mode last chosen (`point` or `area`): a new picker opens in it, as the reference's. */
-    private var pickerMode = prefs.getString("pickerMode", "point") ?: "point"
-
-    /** The picker's Mode: the ring (`point`) or an area (`area`); kept for the next picker. */
-    fun setPickerMode(mode: String) {
-        val p = editor?.rangePicker ?: return
-        p.mode = mode
-        pickerMode = mode
-        prefs.edit().putString("pickerMode", mode).apply()
-    }
-
-    private var pickBusy = false
-    private var pickPending: JSONObject? = null
-
-    /** The ring moved to [x], [y] of the photo: it samples there (the latest place only while one is under way). */
-    fun pickAt(x: Double, y: Double) {
-        val p = editor?.rangePicker ?: return
-        p.ring = x to y
-        samplePicked(JSONObject().put("x", x).put("y", y))
-    }
-
-    /** An area dragged on the photo, corners [x0], [y0] and [x1], [y1]: it samples its colours (or lightnesses). */
-    fun pickArea(x0: Double, y0: Double, x1: Double, y1: Double) {
-        val p = editor?.rangePicker ?: return
-        p.area = listOf(x0, y0, x1, y1)
-        p.ring = ((x0 + x1) / 2) to ((y0 + y1) / 2)
-        samplePicked(JSONObject().put("x0", x0).put("y0", y0).put("x1", x1).put("y1", y1))
-    }
-
-    private fun samplePicked(at: JSONObject) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val p = ed.rangePicker ?: return
-        if (pickBusy) {
-            pickPending = at
-            return
-        }
-        pickBusy = true
-        val params = JSONObject(at.toString()).put("id", p.mask.toLong()).put("component", p.part)
-        val command = if (p.color) "mask.sampleColor" else "mask.sampleLuminance"
-        viewModelScope.launch {
-            val r = runCatching { e.command { execute(command, params.toString()); masks(ed.photoId) } }
-            pickBusy = false
-            r.onSuccess { ms ->
-                if (ed.rangePicker !== p) return@onSuccess
-                ed.masks = ms
-                ed.liveStops = null
-                p.sampled = true
-                // the mask shows as it's picked, as the reference's
-                if (!ed.showMaskOverlay) ed.showMaskOverlay = true
-                requestView(draft = true)
-            }
-            pickPending?.let {
-                pickPending = null
-                samplePicked(it)
-            }
-        }
-    }
-
-    /** The ring let go: the photo at its full size. */
-    fun pickDone() = requestView()
-
-    /** The picker's Refine (`refine`) moving. */
-    fun pickerShapeValue(key: String, value: Double) {
-        val ed = editor ?: return
-        val p = ed.rangePicker ?: return
-        val mask = ed.masks.firstOrNull { it.id == p.mask } ?: return
-        ed.liveShape = ed.liveShape + (key to value)
-        val shape = partShape(mask, p.part).put(key, value)
-        sendPickerShape(p, shape)
-    }
-
-    /** The picker's luminance range moving: its four lightnesses. */
-    fun pickerStops(stops: List<Double>) {
-        val ed = editor ?: return
-        val p = ed.rangePicker ?: return
-        val mask = ed.masks.firstOrNull { it.id == p.mask } ?: return
-        ed.liveStops = stops
-        sendPickerShape(p, luminanceShape(partShape(mask, p.part), stops))
-    }
-
-    private fun sendPickerShape(p: RangePicker, shape: JSONObject) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val params = JSONObject().put("id", p.mask.toLong()).put("component", p.part).put("shape", shape).toString()
-        viewModelScope.launch {
-            runCatching { e.command { execute("mask.update", params); masks(ed.photoId) } }.onSuccess { ms ->
-                if (ed.rangePicker === p) ed.masks = ms
-                requestView(draft = true)
-            }
-        }
-    }
-
-    /** A picker's slider let go: the photo at its full size, the values the engine's. */
-    fun pickerSliderDone() {
-        val ed = editor ?: return
-        ed.liveShape = emptyMap()
-        ed.liveStops = null
-        requestView()
-    }
-
-    /** The picker's Apply: what was picked is one step; the part stays edited (the masks' pictures follow). */
-    fun applyRangePicker() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val p = ed.rangePicker?.takeIf { it.sampled } ?: return
-        ed.rangePicker = null
-        ed.liveShape = emptyMap()
-        ed.liveStops = null
-        ed.maskPart = p.part
-        viewModelScope.launch {
-            runCatching { e.command { endAdjustment(); snapshot(ed.photoId) } }.onSuccess { ed.update(it) }
-            refreshMasks()
-            requestView()
-        }
-    }
-
-    /** The picker's Cancel: a part it made goes (its mask too, if it was the first), one picked again is put back. */
-    fun cancelRangePicker() {
-        val ed = editor ?: return
-        val p = ed.rangePicker ?: return
-        ed.rangePicker = null
-        ed.liveShape = emptyMap()
-        ed.liveStops = null
-        val mark = p.mark
-        if (p.creating) ed.maskPart = (p.part - 1).coerceAtLeast(0)
-        edit(after = { refreshMasks() }) { if (mark != null) it.discardTo(mark) else it.endAdjustment() }
-    }
-
-    /** Edit part [i] of the edited mask (its handles on the photo, its tools on the bar). */
-    fun selectMaskPart(i: Int) {
-        val ed = editor ?: return
-        ed.maskPart = i
-    }
-
-    /** A part's `invert`, `hide` (again: show) or `delete` (the last one takes its mask with it): one step. */
-    fun partCommand(i: Int, action: String) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        if (action == "delete") ed.maskPart = (i - 1).coerceAtLeast(0)
-        val params = JSONObject().put("id", mask.toLong()).put("component", i).put("action", action)
-        edit(after = { refreshMasks() }) { it.execute("mask.component", params.toString()) }
-    }
-
-    /** Part [i]'s copy, named [name], just above it (the newer) and edited next. */
-    fun duplicatePart(i: Int, name: String) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        val params = JSONObject().put("id", mask.toLong()).put("component", i).put("action", "duplicate").put("name", name)
-        ed.maskPart = i + 1
-        edit(after = { refreshMasks() }) { it.execute("mask.component", params.toString()) }
-    }
-
-    /** Part [i] adding to its mask or subtracting from it ([op] `add`, `subtract`). */
-    fun partOp(i: Int, op: String) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        val params = JSONObject().put("id", mask.toLong()).put("component", i).put("action", "op").put("op", op)
-        edit(after = { refreshMasks() }) { it.execute("mask.component", params.toString()) }
-    }
-
-    /** Part [i]'s new name (a blank one is ignored). */
-    fun renamePart(i: Int, name: String) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        if (name.isBlank()) return
-        val params = JSONObject().put("id", mask.toLong()).put("component", i).put("action", "rename").put("name", name.trim())
-        edit(after = { refreshMasks() }) { it.execute("mask.component", params.toString()) }
-    }
-
-    /** Masking's Cancel (its mode's X): with changes since it opened, asks first, as the reference's; else it just closes. */
-    fun cancelMasking() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val mark = ed.maskingMark ?: return closeMasking(ed)
-        viewModelScope.launch {
-            runCatching { e.command { historyDepth() } }.onSuccess { depth ->
-                ed.discardMasking = depth != mark
-                if (depth == mark) closeMasking(ed)
-            }
-        }
-    }
-
-    /** The discard question's Discard changes: every step since Masking opened, taken back for good, and Masking closed. */
-    fun discardMaskingChanges() {
-        val ed = editor ?: return
-        ed.discardMasking = false
-        val mark = ed.maskingMark
-        closeMasking(ed)
-        if (mark != null) edit(after = ::refreshToolState) { s -> s.discardTo(mark) }
-    }
-
-    /** Masking's Apply (its mode's ✓): its changes kept, Masking closed. */
-    fun applyMasking() {
-        val ed = editor ?: return
-        closeMasking(ed)
-    }
-
-    private fun closeMasking(ed: EditorState) {
-        if (ed.tool != MainTool.MASKING) return
-        ed.maskingEdited = false
-        ed.rangePicker = null
-        ed.maskPicker = null
-        ed.maskSection = null
-        ed.maskingMark = null
-        ed.tool = null
-        requestView()
-    }
-
-    /** A command on the edited mask (`mask.invert`, `mask.duplicate`, `mask.delete`). */
-    fun maskCommand(id: String) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        if (id == "mask.delete") {
-            ed.selectedMask = null
-            ed.maskSection = null
-        }
-        edit(after = { refreshMasks() }) { it.execute(id, JSONObject().put("id", mask.toLong()).toString()) }
-    }
-
-    /** The edited mask's new name (its menu's Rename); a blank one is ignored. */
-    fun renameMask(name: String) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        if (name.isBlank()) return
-        edit(after = { refreshMasks() }) { it.execute("mask.rename", JSONObject().put("id", mask.toLong()).put("name", name.trim()).toString()) }
-    }
-
-    /** The edited mask's effect hidden, or shown again (its menu's Hide and Show). */
-    fun toggleMaskVisible() = maskCommand("mask.visible")
-
-    /** A copy of the edited mask that selects the rest of the photo, edited next (its menu's Duplicate and invert). */
-    fun duplicateInvertedMask() {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        edit(after = { refreshMasks() }) { it.execute("mask.duplicate", JSONObject().put("id", mask.toLong()).put("invert", true).toString()) }
-    }
-
-    private fun beginMaskChange() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        if (ed.adjusting == "mask") return
-        ed.adjusting = "mask"
-        viewModelScope.launch { runCatching { e.command { beginAdjustment("Mask") } } }
-    }
-
-    private fun endMaskChange(after: () -> Unit) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        if (ed.adjusting != "mask") return after()
-        ed.adjusting = null
-        viewModelScope.launch {
-            runCatching { e.command { endAdjustment(); snapshot(ed.photoId) } }.onSuccess { ed.update(it) }
-            refreshMasks()
-            after()
-            requestView()
-        }
-    }
-
-    /** A local slider moving: [key] of the edited mask (`exposure`…) to [value]. */
-    fun setLocal(key: String, value: Double) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val mask = ed.selectedMask ?: return
-        ed.liveLocal = ed.liveLocal + (key to value)
-        // the overlay goes as an adjustment begins, unless it's shown always (the reference's)
-        if (ed.showMaskOverlay && !maskOverlayAlways) ed.showMaskOverlay = false
-        beginMaskChange()
-        val params = JSONObject().put("id", mask.toLong()).put("values", JSONObject().put(key, value)).toString()
-        viewModelScope.launch {
-            runCatching { e.command { execute("mask.adjust", params) } }.onSuccess { requestView(draft = true) }
-        }
-    }
-
-    fun localDone() = endMaskChange { editor?.liveLocal = emptyMap() }
-
-    /** The edited mask's shape with [key] (`feather`, `refine`, `lo`, `hi`) at [value]. */
-    fun setShapeValue(key: String, value: Double) {
-        val ed = editor ?: return
-        val mask = ed.masks.firstOrNull { it.id == ed.selectedMask } ?: return
-        ed.liveShape = ed.liveShape + (key to value)
-        val shape = partShape(mask, ed.maskPart)
-        ed.liveShape.forEach { (k, v) -> shape.put(k, v) }
-        beginMaskChange()
-        sendShape(shape)
-    }
-
-    fun shapeDone() = endMaskChange { editor?.liveShape = emptyMap() }
-
-    fun beginShapeDrag() = beginMaskChange()
-
-    /** A radial's or linear's handle moving: the whole new shape. */
-    fun dragShape(shape: JSONObject) {
-        val ed = editor ?: return
-        ed.liveShapeJson = shape.toString()
-        sendShape(shape)
-    }
-
-    fun endShapeDrag() = endMaskChange { editor?.liveShapeJson = null }
-
-    private fun sendShape(shape: JSONObject) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        val mask = ed.selectedMask ?: return
-        val params = JSONObject().put("id", mask.toLong()).put("component", ed.maskPart).put("shape", shape).toString()
-        viewModelScope.launch {
-            runCatching { e.command { execute("mask.update", params) } }.onSuccess { requestView(draft = true) }
-        }
-    }
-
-    /** A brush stroke over [points] (the photo's 0–1): painting into the mask, or erasing. */
-    fun brushStroke(points: List<Pair<Double, Double>>) {
-        val ed = editor ?: return
-        val mask = ed.selectedMask ?: return
-        if (points.isEmpty()) return
-        val params = JSONObject()
-            .put("id", mask.toLong())
-            .put("points", org.json.JSONArray(points.map { (x, y) -> org.json.JSONArray().put(x).put(y) }))
-            .put("size", ed.maskBrushSize.toDouble())
-            .put("feather", ed.maskBrushFeather.toDouble())
-            .put("flow", ed.maskBrushFlow.toDouble())
-            .put("erase", ed.maskErase)
-            // painted as the reference's brush: the feather spreads past the radius, flow builds up
-            .put("spread", true)
-        edit(after = { refreshMasks() }) { it.execute("mask.brushStroke", params.toString()) }
-    }
-
-    /**
-     * The masking options, as the reference's, kept between launches: the mask overlay shown always
-     * (else it shows for a new mask and goes as an adjustment begins), its mode (`color`, `colorOnBw`,
-     * `imageOnBw`, `imageOnBlack`, `imageOnWhite`, `whiteOnBlack`), colour (`0xRRGGBB`) and opacity
-     * (0..100); and the tool overlay (a shape's lines and handles) shown always, else while a finger is
-     * on the photo.
-     */
-    var maskOverlayAlways by mutableStateOf(prefs.getBoolean("maskOverlayAlways", false))
-        private set
-    var maskOverlayMode by mutableStateOf(prefs.getString("maskOverlayMode", "color") ?: "color")
-        private set
-    var maskOverlayColor by mutableStateOf(prefs.getInt("maskOverlayColor", 0xFF0000))
-        private set
-    var maskOverlayOpacity by mutableStateOf(prefs.getInt("maskOverlayOpacity", 50))
-        private set
-    var toolOverlayAlways by mutableStateOf(prefs.getBoolean("toolOverlayAlways", true))
-        private set
-
-    fun setMaskOptions(
-        always: Boolean = maskOverlayAlways,
-        mode: String = maskOverlayMode,
-        color: Int = maskOverlayColor,
-        opacity: Int = maskOverlayOpacity,
-        tools: Boolean = toolOverlayAlways,
-    ) {
-        maskOverlayAlways = always
-        maskOverlayMode = mode
-        maskOverlayColor = color
-        maskOverlayOpacity = opacity.coerceIn(0, 100)
-        toolOverlayAlways = tools
-        prefs.edit().putBoolean("maskOverlayAlways", always).putString("maskOverlayMode", mode).putInt("maskOverlayColor", color)
-            .putInt("maskOverlayOpacity", maskOverlayOpacity).putBoolean("toolOverlayAlways", tools).apply()
-        val ed = editor ?: return
-        // shown always: on now; a change of look shows itself
-        if (always) ed.showMaskOverlay = true
-        if (ed.showMaskOverlay) requestView()
-    }
-
-    /** The mask overlay for a new mask or part (the reference's), unless it's hidden for good by the toggle. */
-    private fun showNewMask(ed: EditorState) {
-        if (!ed.showMaskOverlay) {
-            ed.showMaskOverlay = true
-            requestView()
-        }
-    }
-
-    /** The mask tinted over the photo, or not. */
-    fun toggleMaskOverlay() {
-        val ed = editor ?: return
-        ed.showMaskOverlay = !ed.showMaskOverlay
-        requestView()
     }
 
     // ------------------------------------------------------------------ targeted adjustment
@@ -2738,7 +1359,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     bandIds.indexOf(band).takeIf { it >= 0 }?.let { ed.mixerBand = it }
                 }
                 if (target == "curve") refreshCurve()
-                requestView(draft = true)
+                renderer.requestView(draft = true)
             }
         }
     }
@@ -2751,7 +1372,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { e.command { endAdjustment(); snapshot(ed.photoId) } }.onSuccess { ed.update(it) }
             if (ed.targeting == "curve") refreshCurve()
-            requestView()
+            renderer.requestView()
         }
     }
 
@@ -2773,7 +1394,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val values = mapOf("grading.$range.hue" to hue, "grading.$range.sat" to sat)
         ed.controls = ed.controls.map { c -> values[c.id]?.let { c.copy(value = it) } ?: c }
         val params = JSONObject().put("values", JSONObject(values)).toString()
-        viewModelScope.launch { runCatching { e.command { execute("develop.set", params) } }.onSuccess { requestView(draft = true) } }
+        viewModelScope.launch { runCatching { e.command { execute("develop.set", params) } }.onSuccess { renderer.requestView(draft = true) } }
     }
 
     fun endWheel() {
@@ -2782,7 +1403,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ed.adjusting = null
         viewModelScope.launch {
             runCatching { e.command { endAdjustment(); snapshot(ed.photoId) } }.onSuccess { ed.update(it) }
-            requestView()
+            renderer.requestView()
         }
     }
 
@@ -2819,7 +1440,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val e = engine ?: return
         ed.liveCurve = points
         val params = curveParams(ed.curveChannel, points)
-        viewModelScope.launch { runCatching { e.command { execute("develop.curve", params) } }.onSuccess { requestView(draft = true) } }
+        viewModelScope.launch { runCatching { e.command { execute("develop.curve", params) } }.onSuccess { renderer.requestView(draft = true) } }
     }
 
     fun endCurveDrag() {
@@ -2832,7 +1453,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ed.curve = curve
             }
             ed.liveCurve = null
-            requestView()
+            renderer.requestView()
         }
     }
 
@@ -2872,230 +1493,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     s.endAdjustment()
                 }
-            }
-        }
-    }
-
-    /** Crop › Geometry's switch: crop the corners an Upright or transform leaves blank (one step Cancel takes back). */
-    fun setConstrainCrop(on: Boolean) =
-        cropCommand("develop.merge", JSONObject().put("settings", JSONObject().put("geometry", JSONObject().put("constrain_crop", on))).put("label", "Constrain Crop"))
-
-    /** A spot over [points] (the photo's 0–1): one point a round spot, more a brushed path. */
-    fun addSpot(points: List<Pair<Double, Double>>) {
-        val ed = editor ?: return
-        if (points.isEmpty()) return
-        val params = JSONObject()
-            .put("mode", ed.removeMode)
-            .put("points", JSONArray(points.map { (x, y) -> JSONArray().put(x).put(y) }))
-            .put("size", ed.brushSize.toDouble())
-            .put("feather", ed.brushFeather.toDouble())
-            .put("opacity", ed.brushOpacity.toDouble())
-        edit(after = { refreshSpots() }) { it.execute("spot.add", params.toString()) }
-    }
-
-    /** Pick spot [index]: the panel's sliders become its settings. */
-    fun selectSpot(index: Int) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        ed.selectedSpot = index
-        ed.spots.getOrNull(index)?.let {
-            ed.brushSize = it.size.toFloat()
-            ed.brushFeather = it.feather.toFloat()
-            ed.brushOpacity = it.opacity.toFloat()
-        }
-        viewModelScope.launch { runCatching { e.command { execute("spot.select", JSONObject().put("index", index).toString()) } } }
-    }
-
-    /** The picked spot moved by [dx], [dy] (the photo's 0–1); its source goes along (one step). */
-    fun moveSpot(dx: Double, dy: Double) = updateSpot(JSONObject().put("move", JSONArray().put(dx).put(dy)))
-
-    /** The picked spot's source moved by [dx], [dy] (one step). */
-    fun moveSpotSource(dx: Double, dy: Double) = updateSpot(JSONObject().put("moveSource", JSONArray().put(dx).put(dy)))
-
-    private fun updateSpot(params: JSONObject) {
-        val ed = editor ?: return
-        val i = ed.selectedSpot ?: return
-        edit(after = { refreshSpots() }) { it.execute("spot.update", params.put("index", i).toString()) }
-    }
-
-    /** The spot menu's new source: the engine's next-best source for the picked spot (one step). */
-    fun newSpotSource() {
-        val ed = editor ?: return
-        val i = ed.selectedSpot ?: return
-        edit(after = { refreshSpots() }) { it.execute("spot.refreshSource", JSONObject().put("index", i).toString()) }
-    }
-
-    fun deleteSpot() {
-        val ed = editor ?: return
-        val i = ed.selectedSpot ?: return
-        ed.selectedSpot = null
-        edit(after = { refreshSpots() }) { it.execute("spot.delete", JSONObject().put("index", i).toString()) }
-    }
-
-    /** Remove, heal or clone: for the picked spot, else for the next ones. */
-    fun setRemoveMode(mode: String) {
-        val ed = editor ?: return
-        val i = ed.selectedSpot
-        if (i == null) {
-            ed.removeMode = mode
-            return
-        }
-        edit(after = { refreshSpots() }) { it.execute("spot.update", JSONObject().put("index", i).put("mode", mode).toString()) }
-    }
-
-    /** Read Guided Upright's guides again (after a change, on opening Geometry). */
-    fun refreshGuides() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        viewModelScope.launch { runCatching { e.command { uprightGuides(ed.photoId) } }.onSuccess { if (editor === ed) ed.guides = it } }
-    }
-
-    /** Guided Upright: the mode, which shows the photo without its crop to draw on (or back off). */
-    fun setGuided(on: Boolean) {
-        val mode = JSONObject().put("mode", if (on) "guided" else "off").toString()
-        edit(after = {
-            refreshCrop()
-            refreshGuides()
-        }) { it.execute("geometry.upright", mode) }
-    }
-
-    /** A guide drawn on the crop view from [a] to [b] (normalized): the fifth drops the oldest (one step). */
-    fun addGuide(a: Pair<Double, Double>, b: Pair<Double, Double>) {
-        val ed = editor ?: return
-        val e = engine ?: return
-        viewModelScope.launch {
-            val ends = runCatching { e.command { guidePoint(ed.photoId, a.first, a.second) to guidePoint(ed.photoId, b.first, b.second) } }.getOrNull() ?: return@launch
-            val (p, q) = ends
-            if (p.size != 2 || q.size != 2) return@launch
-            val guide = JSONArray().put(JSONArray().put(p[0]).put(p[1]).put(q[0]).put(q[1]))
-            val params = JSONObject().put("guides", guide).put("add", true).toString()
-            edit(after = {
-                refreshCrop()
-                refreshGuides()
-            }) { it.execute("geometry.guides", params) }
-        }
-    }
-
-    /** Guided Upright's Clear: no guides (one step). */
-    fun clearGuides() {
-        val params = JSONObject().put("guides", JSONArray()).toString()
-        edit(after = {
-            refreshCrop()
-            refreshGuides()
-        }) { it.execute("geometry.guides", params) }
-    }
-
-    /** The brush's size (of the long edge), feather or opacity while a slider moves. */
-    fun setBrush(size: Float? = null, feather: Float? = null, opacity: Float? = null) {
-        val ed = editor ?: return
-        size?.let { ed.brushSize = it.coerceIn(0.002f, 0.1f) }
-        feather?.let { ed.brushFeather = it }
-        opacity?.let { ed.brushOpacity = it }
-    }
-
-    /** A brush slider let go: the picked spot takes its settings (one step). */
-    fun brushDone() {
-        val ed = editor ?: return
-        val i = ed.selectedSpot ?: return
-        val params = JSONObject().put("index", i).put("size", ed.brushSize.toDouble()).put("feather", ed.brushFeather.toDouble()).put("opacity", ed.brushOpacity.toDouble())
-        edit(after = { refreshSpots() }) { it.execute("spot.update", params.toString()) }
-    }
-
-    /** Leave Crop keeping what it did, back to the tool open before it. */
-    fun applyCrop() {
-        val ed = editor ?: return
-        leaveCrop(ed)
-        ed.modeMark = null
-        requestView()
-    }
-
-    /** Leave Crop taking back everything done in it, back to the tool open before it. */
-    fun cancelCrop() {
-        val ed = editor ?: return
-        leaveCrop(ed)
-        // taken back for good: Redo doesn't bring a cancelled crop back
-        discardMode(ed)
-    }
-
-    private fun leaveCrop(ed: EditorState) {
-        ed.tool = ed.toolBeforeCrop
-        ed.toolBeforeCrop = null
-        ed.crop = null
-        ed.pendingCrop = null
-        when (ed.tool) {
-            MainTool.MASKING -> refreshMasks()
-            MainTool.REMOVE -> refreshSpots()
-            else -> {}
-        }
-    }
-
-    /** A crop command (`crop.reset`, `photo.rotateLeft`…) on the photo: one step Cancel can take back. */
-    fun cropCommand(id: String, params: JSONObject = JSONObject(), photo: Boolean = false) {
-        val ed = editor ?: return
-        if (photo) params.put("ids", JSONArray().put(ed.photoId.toLong()))
-        // a turn, flip or Upright changes the picture under the frame: the new frame waits for it
-        if (!photo && id != "geometry.upright") {
-            edit(after = { refreshCrop() }) { it.execute(id, params.toString()) }
-            return
-        }
-        val e = engine ?: return
-        viewModelScope.launch {
-            runCatching { e.command { execute(id, params.toString()); snapshot(ed.photoId) to cropFrame(ed.photoId) } }
-                .onSuccess { (snap, frame) ->
-                    ed.update(snap)
-                    requestView()
-                    if (ed.tool == MainTool.CROP) {
-                        ed.pendingCrop = frame
-                        ed.pendingCropSeq = requestSeq
-                    }
-                }
-                .onFailure { say(it.message) }
-        }
-    }
-
-    /** The waiting crop frame, once the render it waits for (request [seq] or later) is in. */
-    private fun takePendingCrop(ed: EditorState, seq: Long) {
-        val frame = ed.pendingCrop ?: return
-        if (seq < ed.pendingCropSeq) return
-        ed.pendingCrop = null
-        if (ed.tool == MainTool.CROP) ed.crop = frame
-    }
-
-    /** [level]: straighten back to 0° too (the Original tile, as the reference's). */
-    fun setCropAspect(aspect: String, level: Boolean = false) {
-        editor?.cropFormat = null
-        cropCommand("crop.aspect", JSONObject().put("aspect", aspect).put("level", level))
-    }
-
-    /** A social format's shape, the way round it has (a story is upright on any photo). */
-    fun setCropFormat(format: CropFormat) {
-        editor?.cropFormat = format.id
-        cropCommand("crop.aspect", JSONObject().put("aspect", JSONArray().put(format.w).put(format.h)).put("asGiven", true))
-    }
-
-    /** A finger takes a crop handle: what it does until it lifts is one step. */
-    fun beginCropDrag() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        ed.adjusting = "crop"
-        viewModelScope.launch { runCatching { e.command { beginAdjustment("Crop") } } }
-    }
-
-    /** The crop while a handle moves ([rect]: `x0, y0, x1, y1` in the straightened frame). */
-    fun dragCrop(rect: DoubleArray) {
-        val e = engine ?: return
-        val params = JSONObject().put("rect", JSONArray(rect.toList())).toString()
-        viewModelScope.launch { runCatching { e.command { execute("crop.set", params) } } }
-    }
-
-    fun endCropDrag() {
-        val ed = editor ?: return
-        val e = engine ?: return
-        ed.adjusting = null
-        viewModelScope.launch {
-            runCatching { e.command { endAdjustment(); snapshot(ed.photoId) to cropFrame(ed.photoId) } }.onSuccess { (snap, frame) ->
-                ed.update(snap)
-                ed.crop = frame
             }
         }
     }
@@ -3142,11 +1539,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A mode's Cancel: every step since it opened, taken back for good (not left on Redo). */
-    private fun discardMode(ed: EditorState) {
+    internal fun discardMode(ed: EditorState) {
         val mark = ed.modeMark
         ed.modeMark = null
         if (mark == null) {
-            requestView()
+            renderer.requestView()
             return
         }
         edit(after = ::refreshToolState) { s -> s.discardTo(mark) }
@@ -3309,7 +1706,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess { frame ->
                     if (frame != null) ed.crop = frame
                     // the crop view doesn't change with the crop's angle
-                    if (!straighten) requestView(draft = true)
+                    if (!straighten) renderer.requestView(draft = true)
                     if (ed.sub == "curve" && control.id.startsWith("curve.")) refreshCurve()
                 }
                 .onFailure { say(it.message) }
@@ -3327,12 +1724,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ed.update(snap)
                 if (frame != null) ed.crop = frame
             }
-            requestView()
+            renderer.requestView()
         }
     }
 
     /** Run [block] on the engine, then read back what an edit changes (and render, if [render]). */
-    private fun edit(render: Boolean = true, after: (() -> Unit)? = null, block: (MobileSession) -> Unit) {
+    internal fun edit(render: Boolean = true, after: (() -> Unit)? = null, block: (MobileSession) -> Unit) {
         val ed = editor ?: return
         val e = engine ?: return
         viewModelScope.launch {
@@ -3344,7 +1741,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
                 .onSuccess {
                     ed.update(it)
-                    if (render) requestView()
+                    if (render) renderer.requestView()
                     after?.invoke()
                 }
                 .onFailure { say(it.message) }
@@ -3360,12 +1757,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun redo() = edit(after = ::refreshToolState) { it.redo() }
 
     /** What the open tool shows of the photo (its masks, spots or crop), read again after an undo or redo. */
-    private fun refreshToolState() {
+    internal fun refreshToolState() {
         if (editor?.sub == "curve") refreshCurve()
         when (editor?.tool) {
-            MainTool.MASKING -> refreshMasks()
-            MainTool.REMOVE -> refreshSpots()
-            MainTool.CROP -> refreshCrop()
+            MainTool.MASKING -> masking.refreshMasks()
+            MainTool.REMOVE -> spots.refreshSpots()
+            MainTool.CROP -> cropping.refreshCrop()
             else -> {}
         }
     }
@@ -3374,14 +1771,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The undo card's Reset Geometry: develop section [section] back to its defaults (one step). */
     fun resetSectionNamed(section: String) = edit { it.execute("develop.resetSection", JSONObject().put("section", section).toString()) }
-
-    /** The undo card's Reset Masking: every mask gone (one step). */
-    fun deleteAllMasks() = edit(after = { refreshMasks() }) { it.execute("mask.deleteAll", "{}") }
-
-    /** The undo card's Reset Remove: every spot removed, healed or cloned gone (one step). */
-    fun deleteAllSpots() = edit(after = { refreshSpots() }) {
-        it.execute("develop.merge", JSONObject().put("settings", JSONObject().put("spots", JSONArray())).put("label", "Reset Remove").toString())
-    }
 
     fun setWhiteBalance(mode: String) = edit { it.execute("develop.wb", JSONObject().put("mode", mode).toString()) }
 
@@ -3516,9 +1905,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The grid's photo sizes, against the middle one, as the reference's pinch steps (0.15, 0.22, 0.30, 0.45, 0.90 of its scale). */
         val GRID_SIZES = listOf(0.5f, 0.733f, 1f, 1.5f, 3f)
-
-        /** The most photos the system is asked to delete at once. */
-        const val DELETE_BATCH = 500
 
         /** Long edge of preset and profile previews. */
         const val LOOK_EDGE = 256

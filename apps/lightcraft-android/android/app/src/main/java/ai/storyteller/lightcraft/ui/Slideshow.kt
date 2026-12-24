@@ -63,17 +63,17 @@ val slideTransitions = listOf("none" to "No Transition", "fade" to "Cross Fade",
  */
 @Composable
 fun Slideshow(vm: AppViewModel) {
-    val index = vm.slideshow ?: return
+    val index = vm.slides.slideshow ?: return
     var paused by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
     // each slide's image as it came (its thumbnail, then its render), so a transition shows the one leaving
     val images = remember { mutableStateMapOf<Int, ImageBitmap>() }
-    LaunchedEffect(vm.slideshowImage, index) {
-        val img = vm.slideshowImage ?: return@LaunchedEffect
+    LaunchedEffect(vm.slides.slideshowImage, index) {
+        val img = vm.slides.slideshowImage ?: return@LaunchedEffect
         images[index] = img
         images.keys.filter { abs(it - index) > 1 }.forEach { images.remove(it) }
     }
-    BackHandler { if (options) options = false else vm.stopSlideshow() }
+    BackHandler { if (options) options = false else vm.slides.stopSlideshow() }
     // full screen: the system bars step aside (a swipe from an edge shows them for a moment)
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -82,16 +82,16 @@ fun Slideshow(vm: AppViewModel) {
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
-    LaunchedEffect(index, paused, vm.slideSeconds) {
+    LaunchedEffect(index, paused, vm.slides.slideSeconds) {
         if (paused) return@LaunchedEffect
-        delay(vm.slideSeconds * 1000L)
-        vm.stepSlideshow(1)
+        delay(vm.slides.slideSeconds * 1000L)
+        vm.slides.stepSlideshow(1)
     }
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .onSizeChanged { vm.onSlideshowSize(it) }
+            .onSizeChanged { vm.slides.onSlideshowSize(it) }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -104,7 +104,7 @@ fun Slideshow(vm: AppViewModel) {
                         if (abs(dx) > viewConfiguration.touchSlop) moved = true
                     }
                     when {
-                        moved && abs(dx) > 72.dp.toPx() -> vm.stepSlideshow(if (dx < 0) 1 else -1)
+                        moved && abs(dx) > 72.dp.toPx() -> vm.slides.stepSlideshow(if (dx < 0) 1 else -1)
                         !moved -> paused = !paused
                     }
                 }
@@ -113,7 +113,7 @@ fun Slideshow(vm: AppViewModel) {
         AnimatedContent(
             index,
             transitionSpec = {
-                when (vm.slideTransition) {
+                when (vm.slides.slideTransition) {
                     "fade" -> fadeIn(tween(700)) togetherWith fadeOut(tween(700))
                     "wipe" -> slideInHorizontally(tween(600)) { it } togetherWith slideOutHorizontally(tween(600)) { -it }
                     "flip" -> fadeIn(tween(1, delayMillis = 300)) togetherWith fadeOut(tween(1, delayMillis = 299))
@@ -125,7 +125,7 @@ fun Slideshow(vm: AppViewModel) {
             // a flip: the leaving photo turns away to its edge, the next turns in from it
             val turn by transition.animateFloat({ tween(600) }, label = "flip") { state ->
                 when {
-                    vm.slideTransition != "flip" -> 0f
+                    vm.slides.slideTransition != "flip" -> 0f
                     state == EnterExitState.Visible -> 0f
                     state == EnterExitState.PreEnter -> -90f
                     else -> 90f
@@ -146,12 +146,12 @@ fun Slideshow(vm: AppViewModel) {
         if (options) {
             LcSheet({ options = false }) {
                 SheetHeading("Slide show options")
-                slideTransitions.forEach { (id, label) -> RadioRow(label, vm.slideTransition == id) { vm.setSlideshow(transition = id) } }
+                slideTransitions.forEach { (id, label) -> RadioRow(label, vm.slides.slideTransition == id) { vm.slides.setSlideshow(transition = id) } }
                 DevelopSlider(
-                    DevelopControl("slideshow.seconds", "Duration", "", "", 1.0, 10.0, 4.0, 1.0, 0u, vm.slideSeconds.toDouble(), SliderTrack.Plain),
-                    onChange = { vm.setSlideshow(seconds = it.toInt()) },
+                    DevelopControl("slideshow.seconds", "Duration", "", "", 1.0, 10.0, 4.0, 1.0, 0u, vm.slides.slideSeconds.toDouble(), SliderTrack.Plain),
+                    onChange = { vm.slides.setSlideshow(seconds = it.toInt()) },
                     onFinished = {},
-                    onReset = { vm.setSlideshow(seconds = 4) },
+                    onReset = { vm.slides.setSlideshow(seconds = 4) },
                     label = "Duration (s)",
                     modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
                 )
@@ -159,7 +159,7 @@ fun Slideshow(vm: AppViewModel) {
         }
         if (paused) {
             Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                BarButton(MdIcon.Close, "End the slideshow", size = 48.dp, tint = Color.White) { vm.stopSlideshow() }
+                BarButton(MdIcon.Close, "End the slideshow", size = 48.dp, tint = Color.White) { vm.slides.stopSlideshow() }
                 Spacer(Modifier.weight(1f))
                 BarButton(LcIcon.Play, "Play", size = 48.dp, tint = Color.White) { paused = false }
                 BarButton(MdIcon.MoreVert, "Slideshow options", size = 48.dp, tint = Color.White) { options = true }

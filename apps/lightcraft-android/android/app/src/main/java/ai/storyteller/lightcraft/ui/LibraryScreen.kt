@@ -149,9 +149,9 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
     // refused for good (the system won't ask again): the Device tab's button opens the app's settings
     var refused by remember { mutableStateOf(false) }
     val askAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        vm.refreshDevice()
+        vm.gallery.refreshDevice()
         val activity = context as? Activity
-        refused = vm.deviceAccess == DeviceAccess.NONE && activity != null && DeviceMedia.permissions().none { activity.shouldShowRequestPermissionRationale(it) }
+        refused = vm.gallery.deviceAccess == DeviceAccess.NONE && activity != null && DeviceMedia.permissions().none { activity.shouldShowRequestPermissionRationale(it) }
     }
     val openSettings = {
         runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
@@ -161,10 +161,10 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
     // the Gallery tab: its grid (the order's toggle goes back to its top), its folders' pickers, its Delete
     val deviceList = rememberLazyListState()
     val pickers = rememberGalleryPickers(vm)
-    val onDeviceDelete = { if (vm.deviceSelected.size > AppViewModel.DELETE_BATCH || !vm.deviceDeleteUnasked) askingDelete = true else vm.startDeviceDelete() }
+    val onDeviceDelete = { if (vm.gallery.deviceSelected.size > DeviceGallery.DELETE_BATCH || !vm.gallery.deviceDeleteUnasked) askingDelete = true else vm.gallery.startDeviceDelete() }
     // back in the app (from the settings, say): the gallery may have changed
     LifecycleResumeEffect(device) {
-        if (device) vm.refreshDevice()
+        if (device) vm.gallery.refreshDevice()
         onPauseOrDispose {}
     }
     val scope = rememberCoroutineScope()
@@ -175,7 +175,7 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
     val query = if (device) "" else vm.filter.text
     val setQuery = { t: String -> if (!device && t != vm.filter.text) vm.updateFilter(vm.filter.copy(text = t)) }
     val deviceOrder = {
-        vm.toggleDeviceOrder()
+        vm.gallery.toggleDeviceOrder()
         scope.launch { runCatching { deviceList.scrollToItem(0) } }
         Unit
     }
@@ -316,8 +316,8 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
                 "more" -> MoreSheet(vm, onDismiss = { sheet = null }, onPickPhotos = onPickPhotos, onPickFiles = onPickFiles)
                 "rate" -> RateFlagSheet(vm) { sheet = null }
                 "album" -> AddToAlbumSheet(vm, onDismiss = { sheet = null }, onNewAlbum = { naming = true })
-                "deviceAlbum" -> AddToAlbumSheet(vm, onDismiss = { sheet = null }, onNewAlbum = { deviceNaming = true }) { vm.importDeviceSelected(it) }
-                "deviceImport" -> DeviceImportSheet(onDismiss = { sheet = null }, onLibrary = { vm.importDeviceSelected() }, onAlbum = { sheet = "deviceAlbum" })
+                "deviceAlbum" -> AddToAlbumSheet(vm, onDismiss = { sheet = null }, onNewAlbum = { deviceNaming = true }) { vm.gallery.importDeviceSelected(it) }
+                "deviceImport" -> DeviceImportSheet(onDismiss = { sheet = null }, onLibrary = { vm.gallery.importDeviceSelected() }, onAlbum = { sheet = "deviceAlbum" })
                 "deviceFilter" -> DeviceFilterSheet(vm) { sheet = null }
                 "deviceGrid" -> DeviceGridSheet(vm) { sheet = null }
                 "deviceFolders" -> FolderTray(vm, pickers, onDismiss = { sheet = null }, onMoreAccess = askMore)
@@ -337,7 +337,7 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
     if (deviceNaming) {
         NameDialog("New album", "Import", onDismiss = { deviceNaming = false }) { name ->
             deviceNaming = false
-            vm.importDeviceSelectedToNewAlbum(name)
+            vm.gallery.importDeviceSelectedToNewAlbum(name)
         }
     }
     DuplicateDialog(vm)
@@ -480,7 +480,7 @@ private fun SelectBarRow(vm: AppViewModel, modifier: Modifier = Modifier) {
             // on the Gallery tab, the gallery's own choice
             val device = vm.homeTab == "device"
             Text(
-                when (val n = if (device) vm.deviceSelected.size else vm.selected.size) {
+                when (val n = if (device) vm.gallery.deviceSelected.size else vm.selected.size) {
                     0 -> vm.addTarget?.let { "Add to ${it.name}" } ?: if (device) "Select items" else "Select photos"
                     1 -> "1 selected"
                     else -> "$n selected"
@@ -509,11 +509,11 @@ private fun SelectBarRow(vm: AppViewModel, modifier: Modifier = Modifier) {
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Lc.bottomBar) {
                         MenuItem("Select All") {
                             open = false
-                            vm.selectAllDevice()
+                            vm.gallery.selectAllDevice()
                         }
                         MenuItem("Select None") {
                             open = false
-                            vm.selectNoDevice()
+                            vm.gallery.selectNoDevice()
                         }
                     }
                 }
@@ -544,9 +544,9 @@ private fun SelectActions(vm: AppViewModel, onSheet: (String) -> Unit, onDeviceD
         // the Gallery tab, as the reference's: share the photos as they are, import them (asking
         // where to once the library has albums), delete them from the phone
         if (vm.homeTab == "device") {
-            val chosen = vm.deviceSelected.isNotEmpty()
-            ActionButton(LcIcon.Share, "Share", chosen) { vm.shareDeviceSelected() }
-            ActionButton(LcIcon.Import, "Import", chosen && !vm.importing) { if (vm.importAsksAlbum) onSheet("deviceImport") else vm.importDeviceSelected() }
+            val chosen = vm.gallery.deviceSelected.isNotEmpty()
+            ActionButton(LcIcon.Share, "Share", chosen) { vm.gallery.shareDeviceSelected() }
+            ActionButton(LcIcon.Import, "Import", chosen && !vm.importing) { if (vm.importAsksAlbum) onSheet("deviceImport") else vm.gallery.importDeviceSelected() }
             ActionButton(LcIcon.Trash, "Delete", chosen, onDeviceDelete)
             return@Row
         }
@@ -928,7 +928,7 @@ private fun WideHome(
                     // the library's albums or (as the reference's) the phone's folders beside the photos
                     val pane = Modifier.width(Wide.albums).fillMaxHeight().clip(RoundedCornerShape(topStart = Wide.radius)).background(Lc.canvas)
                     if (device) {
-                        if (vm.deviceAccess != DeviceAccess.NONE) {
+                        if (vm.gallery.deviceAccess != DeviceAccess.NONE) {
                             folderPane(pane)
                             Spacer(Modifier.width(Wide.gap))
                         }
@@ -936,7 +936,7 @@ private fun WideHome(
                         AlbumPane(vm, onNewAlbum, pane)
                         Spacer(Modifier.width(Wide.gap))
                     }
-                    val alone = device && vm.deviceAccess == DeviceAccess.NONE
+                    val alone = device && vm.gallery.deviceAccess == DeviceAccess.NONE
                     Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(topStart = if (alone) Wide.radius else 0.dp, topEnd = Wide.radius)).background(Lc.canvas)) {
                         Column(Modifier.fillMaxSize()) {
                             if (query.isNotBlank() && !vm.selecting) SearchChips(query, onEdit = onEditSearch, onClear = onClearSearch)

@@ -77,11 +77,11 @@ pub(crate) fn total_ram() -> Option<usize> {
 /// installed memory elsewhere ([`total_ram`]; macOS compresses and purges memory, so "free" says little there). `None`
 /// when it is not known: the caller then applies its own fallback bound.
 pub(crate) fn available_ram() -> Option<u64> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         lightcraft_sysmem::available()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         total_ram().map(|b| b as u64)
     }

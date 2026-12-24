@@ -57,14 +57,14 @@ pub struct CgroupMemory {
 }
 
 /// Memory this process may use at most (bytes): physical RAM, or its cgroup limit when that is
-/// smaller. Linux only; `None` elsewhere or when nothing can be read.
+/// smaller. Linux and Android only; `None` elsewhere or when nothing can be read.
 pub fn effective_total() -> Option<u64> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let meminfo = read(Path::new("/proc/meminfo")).unwrap_or_default();
         smaller(meminfo_bytes(&meminfo, "MemTotal"), cgroup_limit())
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }
@@ -72,14 +72,14 @@ pub fn effective_total() -> Option<u64> {
 
 /// Memory this process could get now (bytes): what the system has available (`MemAvailable`,
 /// free plus reclaimable cache), or the room left under its cgroup limit when that is smaller.
-/// Linux only; `None` elsewhere or when nothing can be read.
+/// Linux and Android only; `None` elsewhere or when nothing can be read.
 pub fn available() -> Option<u64> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let meminfo = read(Path::new("/proc/meminfo")).unwrap_or_default();
         smaller(meminfo_bytes(&meminfo, "MemAvailable"), cgroup_memory().headroom)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }

@@ -158,6 +158,15 @@ impl JpegTone {
         Self::unit_scene(Self::TOP_Y) * Self::scale()
     }
 
+    /// How much to scale the scene-linear `c` so the grey of its brightness renders as bright as `c` does: a
+    /// rendered photo is toned channel by channel, so a colour and the grey of equal scene luminance differ.
+    pub fn grey_gain(c: [f32; 3]) -> f32 {
+        let w = wide();
+        let shown = lightcraft_color::luminance_2020(w.from_wide(w.to_wide(c).map(Self::to_display)));
+        let y = lightcraft_color::luminance_2020(c);
+        if y > 1e-9 { Self::to_scene(shown) / y } else { 1.0 }
+    }
+
     /// The inverse on a white = 1 scale.
     fn unit_scene(y: f32) -> f32 {
         let r = y.clamp(0.0, 1.0).powf(1.0 / Self::Q);
@@ -606,9 +615,36 @@ pub fn contrast_ev(c: f32, ev: f32) -> f32 {
     c * reach * (k * x / reach).tanh()
 }
 
+/// The default raw tone curve ([`ToneMap::new`] at neutral settings) as camera-curve knots, about 1/3 EV apart
+/// from 8 EV below grey to just under display white: for a camera look that knows a photo's colour but not its tone.
+pub fn default_raw_camera_tone() -> Option<CameraTone> {
+    const FROM_EV: f32 = -8.0;
+    const TO_EV: f32 = 2.6;
+    let map = ToneMap::new(0.0, 0.0, 0.0);
+    CameraTone::new(std::array::from_fn(|i| {
+        let x = GREY * 2f32.powf(FROM_EV + (TO_EV - FROM_EV) * i as f32 / 31.0);
+        [x, map.apply(x)]
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A rendered photo is toned channel by channel: the grey that shows as bright as a colour is not the one of
+    /// its scene luminance.
+    #[test]
+    fn grey_gain_matches_the_brightness_a_rendered_colour_shows() {
+        use lightcraft_color::luminance_2020;
+        let tone = ToneMap::jpeg(0.0, 0.0);
+        let w = wide();
+        let shown = |c: [f32; 3]| luminance_2020(w.from_wide(w.to_wide(c).map(|v| tone.apply(v))));
+        for display in [[0.6, 0.2, 0.05], [0.05, 0.5, 0.1], [0.3, 0.3, 0.3]] {
+            let c = JpegTone::expand(display);
+            let grey = [luminance_2020(c) * JpegTone::grey_gain(c); 3];
+            assert!((shown(grey) - shown(c)).abs() < 2e-3, "{display:?}: {} vs {}", shown(grey), shown(c));
+        }
+    }
 
     fn knots() -> [[f32; 2]; 32] {
         std::array::from_fn(|i| {
@@ -959,5 +995,15 @@ mod tests {
         // Whites − dims the highlights, Blacks + lifts the shadows
         assert!(RangeGain::jpeg(-100.0, 0.0).unwrap().at(GREY * 8.0) < 0.9);
         assert!(RangeGain::jpeg(0.0, 100.0).unwrap().at(GREY / 16.0) > 1.2);
+    }
+
+    #[test]
+    fn default_raw_camera_tone_follows_the_default_tone_curve() {
+        let (camera, default) = (default_raw_camera_tone().unwrap(), ToneMap::new(0.0, 0.0, 0.0));
+        for ev in [-8.0f32, -6.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 2.5] {
+            let y = GREY * 2f32.powf(ev);
+            let (a, b) = (camera.apply(y), default.apply(y));
+            assert!((a - b).abs() <= 0.01 * b.max(0.01), "{ev} EV: {a} vs {b}");
+        }
     }
 }

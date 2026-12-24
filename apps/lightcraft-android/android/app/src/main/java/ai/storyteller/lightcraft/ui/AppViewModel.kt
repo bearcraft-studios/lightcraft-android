@@ -1694,7 +1694,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (begin) beginAdjustment(control.label)
                     if (straighten) {
                         val params = JSONObject().put("angle", value)
-                        from?.let { (rect, angle) -> params.put("from", JSONArray(rect.toList())).put("fromAngle", angle) }
+                        from?.let { (rect, angle) -> params.put("from", JSONObject().put("rect", JSONArray(rect.toList())).put("angle", angle)) }
                         execute("crop.straighten", params.toString())
                         cropFrame(ed.photoId)
                     } else {

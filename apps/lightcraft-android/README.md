@@ -8,7 +8,7 @@ server and the web build, and like them it drives the engine through commands
 Status: alpha, like the rest of LightCraft. You can browse the library (views, albums, filters,
 sorting, search, a justified or square grid), import photos (JPEG, PNG, TIFF, WebP, DNG and the
 other raw formats LightCraft reads; not HEIC, which the engine can't decode yet), edit them with
-every develop slider, crop and straighten, paint masks, remove spots, apply presets and profiles
+every develop slider, crop and straighten, paint masks, remove spots, correct red and pet eyes, apply presets and profiles
 (previewed on the photo), rate and flag them (one at a time or a selection), undo and redo, compare
 against the original, and save or share JPEGs.
 
@@ -108,7 +108,8 @@ rebuilds only what changed. Gradle finds `cargo` in `~/.cargo/bin` (or `$CARGO`)
   flagged, added to an album, given pasted settings or removed (Deleted keeps it until you delete
   it for good). The editor puts the photo under a slim top bar and the tools along the bottom:
   Actions (Auto, Fix angle and Rate in a row above), Presets, Crop, Edit (its sections in a row
-  above: Auto, Light, Color, Effects, Detail, Optics, Calibration, Profiles), Masking and Remove.
+  above: Auto, Light, Color, Effects, Detail, Optics, Calibration, Profiles), Masking, Remove and
+  Red Eye (`ui/RedEyeTool.kt`).
   An open section's panel sizes itself to its content, up to about two and a half sliders; pull its
   list up to see more. Light's curve is drawn over the photo (`ui/CurveTool.kt`) and Color's grading
   is a wheel (`ui/GradingWheel.kt`). Crop and Profiles are modes with cancel and apply; Crop's,

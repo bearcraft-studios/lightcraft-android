@@ -10,6 +10,7 @@ import ai.storyteller.lightcraft.core.MaskInfo
 import ai.storyteller.lightcraft.core.MobileSession
 import ai.storyteller.lightcraft.core.PhotoInfo
 import ai.storyteller.lightcraft.core.PresetInfo
+import ai.storyteller.lightcraft.core.RedEyeInfo
 import ai.storyteller.lightcraft.core.SpotInfo
 import ai.storyteller.lightcraft.core.ToneCurveInfo
 import ai.storyteller.lightcraft.core.ViewGeometry
@@ -40,6 +41,7 @@ enum class MainTool(@StringRes val label: Int, val icon: Glyph, val labelledWidt
     EDIT(R.string.tool_edit, LcIcon.Sliders),
     MASKING(R.string.tool_masking, LcIcon.ToolMasking, 55.9f),
     REMOVE(R.string.tool_remove, LcIcon.ToolRemove, 55.4f),
+    RED_EYE(R.string.tool_red_eye, MdIcon.Visibility, 55.4f),
 }
 
 /**
@@ -131,6 +133,11 @@ class EditorState(val photoId: ULong, info: PhotoInfo, val device: DeviceOrigin?
     /** The picked spot's menu (a long press on a spot, or a tap on the picked one). */
     var spotMenu by mutableStateOf(false)
     var geometry by mutableStateOf<ViewGeometry?>(null)
+
+    /** Red Eye: the corrections, the one picked and whether new ones are for pets. */
+    var redEyes by mutableStateOf<List<RedEyeInfo>>(emptyList())
+    var selectedRedEye by mutableStateOf<Int?>(null)
+    var petEye by mutableStateOf(false)
     var removeMode by mutableStateOf("remove")
     var brushSize by mutableFloatStateOf(0.025f)
     var brushFeather by mutableFloatStateOf(50f)

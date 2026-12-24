@@ -218,6 +218,7 @@
     <string name="editor_reset_crop">Reset Crop</string>
     <string name="editor_reset_geometry">Reset Geometry</string>
     <string name="editor_reset_masking">Reset Masking</string>
+    <string name="editor_reset_red_eye">Reset Red Eye</string>
     <string name="editor_reset_remove">Reset Remove</string>
     <string name="editor_save_copy_to_device">Save copy to device</string>
     <string name="editor_settings_copied">Settings copied</string>
@@ -781,6 +782,18 @@
     </plurals>
     <string name="profiles_none_imported">No profiles imported: the files aren\'t .cube looks</string>
 
+    <!-- red eye -->
+    <string name="red_eye_catchlight">Catchlight</string>
+    <string name="red_eye_darken">Darken</string>
+    <string name="red_eye_hint">Tap an eye, or drag across it, to correct it. Tap a circle to adjust it.</string>
+    <string name="red_eye_mode_pet">Pet Eye</string>
+    <string name="red_eye_mode_red">Red Eye</string>
+    <string name="red_eye_pupil_size">Pupil Size</string>
+    <plurals name="red_eye_count">
+        <item quantity="one">%d eye corrected</item>
+        <item quantity="other">%d eyes corrected</item>
+    </plurals>
+
     <!-- remove -->
     <string name="remove_change_mode">%s: change how spots are removed</string>
     <string name="remove_feather">Feather</string>
@@ -823,6 +836,7 @@
     <string name="tool_edit">Edit</string>
     <string name="tool_masking">Masking</string>
     <string name="tool_presets">Presets</string>
+    <string name="tool_red_eye">Red Eye</string>
     <string name="tool_remove">Remove</string>
 
     <!-- versions -->

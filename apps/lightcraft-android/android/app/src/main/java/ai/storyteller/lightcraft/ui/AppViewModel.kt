@@ -237,6 +237,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val masking = MaskEditor(this, prefs)
     val cropping = CropEditor(this)
     val spots = SpotEditor(this)
+    val redEye = RedEyeEditor(this)
     val renderer = ViewRenderer(this)
     val slides = SlideshowPlayer(this, prefs)
 
@@ -1332,6 +1333,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             renderer.requestView()
             return
         }
+        if (tool == MainTool.RED_EYE) {
+            ed.tool = if (ed.tool == tool) null else tool
+            ed.selectedRedEye = null
+            if (ed.tool == tool) {
+                ed.zoom = 1f
+                redEye.refresh()
+            }
+            renderer.requestView()
+            return
+        }
         ed.tool = if (ed.tool == tool) null else tool
     }
 
@@ -1768,12 +1779,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun redo() = edit(after = ::refreshToolState) { it.redo() }
 
-    /** What the open tool shows of the photo (its masks, spots or crop), read again after an undo or redo. */
+    /** What the open tool shows of the photo (its masks, spots, eyes or crop), read again after an undo or redo. */
     internal fun refreshToolState() {
         if (editor?.sub == "curve") refreshCurve()
         when (editor?.tool) {
             MainTool.MASKING -> masking.refreshMasks()
             MainTool.REMOVE -> spots.refreshSpots()
+            MainTool.RED_EYE -> redEye.refresh()
             MainTool.CROP -> cropping.refreshCrop()
             else -> {}
         }

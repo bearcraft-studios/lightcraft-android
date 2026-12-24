@@ -199,6 +199,22 @@ pub struct SpotInfo {
     pub source: Option<Vec<f64>>,
 }
 
+/// A red eye or pet eye correction.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RedEyeInfo {
+    /// The ellipse the pupil was looked for in: its centre (the photo's 0–1) and radii (fractions
+    /// of the photo's long edge).
+    pub x: f64,
+    pub y: f64,
+    pub rx: f64,
+    pub ry: f64,
+    pub pupil_size: f64,
+    pub darken: f64,
+    pub pet: bool,
+    /// A pet eye's painted-on glint.
+    pub catchlight: bool,
+}
+
 /// A part of a mask: a shape it adds, subtracts or intersects.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct MaskPart {
@@ -1177,6 +1193,26 @@ impl MobileSession {
                 feather: sp.feather,
                 opacity: sp.opacity,
                 source: sp.source_offset.map(|o| vec![o.x, o.y]),
+            })
+            .collect()
+    }
+
+    /// The red eye and pet eye corrections of photo `id`, in the order the commands index them.
+    pub fn red_eyes(&self, id: u64) -> Vec<RedEyeInfo> {
+        let s = self.lock();
+        let Some(p) = s.catalog.photo(PhotoId(id)) else { return Vec::new() };
+        p.develop
+            .red_eye
+            .iter()
+            .map(|e| RedEyeInfo {
+                x: e.center.x,
+                y: e.center.y,
+                rx: e.rx,
+                ry: e.ry,
+                pupil_size: e.pupil_size,
+                darken: e.darken,
+                pet: e.pet,
+                catchlight: e.catchlight.is_some(),
             })
             .collect()
     }

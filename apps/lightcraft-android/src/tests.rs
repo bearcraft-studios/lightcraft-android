@@ -480,6 +480,76 @@ fn remove_spots_and_the_view_geometry() {
 }
 
 #[test]
+fn red_eye_corrections_change_the_picture_and_come_back() {
+    // a flat patch of red for the eye to sit on
+    let dir = temp_dir("redeye");
+    let file = dir.join("red.bmp");
+    // an uncompressed 200 × 100 24-bit BMP, written by hand: header, then blue-green-red pixels
+    let mut bmp = b"BM".to_vec();
+    for v in [54 + 60_000u32, 0, 54, 40, 200, 100, 1 | 24 << 16, 0, 60_000, 0, 0, 0, 0] {
+        bmp.extend(v.to_le_bytes());
+    }
+    bmp.extend([30u8, 30, 200].repeat(200 * 100));
+    std::fs::write(&file, bmp).unwrap();
+    let s = MobileSession::demo();
+    s.execute("library.import".into(), json!({"paths": [file.to_str().unwrap()]}).to_string()).unwrap();
+    let id = s.photos().iter().find(|p| p.file_name == "red.bmp").unwrap().id;
+    s.open_photo(id).unwrap();
+    let render = || s.render_view(id, 200, 100, false, false, None).unwrap().rgba;
+    let run = |command: &str, params: Value| s.execute(command.into(), params.to_string()).unwrap();
+    let plain = render();
+
+    let added = run("redeye.add", json!({"center": [0.5, 0.5], "rx": 0.1, "ry": 0.1, "pet": false}));
+    assert!(added.contains("\"index\":0"), "{added}");
+    let corrected = render();
+    assert_ne!(corrected, plain);
+    let eyes = s.red_eyes(id);
+    assert_eq!(eyes.len(), 1);
+    assert_eq!((eyes[0].x, eyes[0].y, eyes[0].rx, eyes[0].pet), (0.5, 0.5, 0.1, false));
+    assert_eq!((eyes[0].pupil_size, eyes[0].darken), (50.0, 50.0));
+
+    // a slider drag, as the app sends it
+    s.begin_adjustment("Darken".into()).unwrap();
+    s.set_control("redEye.0.darken".into(), 80.0).unwrap();
+    s.set_control("redEye.0.darken".into(), 100.0).unwrap();
+    s.end_adjustment().unwrap();
+    assert_eq!(s.red_eyes(id)[0].darken, 100.0);
+    assert_ne!(render(), corrected);
+    s.undo().unwrap();
+    assert_eq!(s.red_eyes(id)[0].darken, 50.0);
+    assert_eq!(render(), corrected);
+
+    s.set_control("redEye.0.pupilSize".into(), 0.0).unwrap();
+    assert_ne!(render(), corrected);
+    s.undo().unwrap();
+
+    run("redeye.delete", json!({"index": 0}));
+    assert!(s.red_eyes(id).is_empty());
+    assert_eq!(render(), plain);
+    s.undo().unwrap();
+    assert_eq!(render(), corrected);
+    s.undo().unwrap();
+    assert!(s.red_eyes(id).is_empty());
+    assert_eq!(render(), plain);
+
+    // a pet eye replaces the pupil, and can have a catchlight
+    run("redeye.add", json!({"center": [0.5, 0.5], "rx": 0.1, "ry": 0.1, "pet": true}));
+    let pet = render();
+    assert_ne!(pet, plain);
+    run("redeye.catchlight", json!({"index": 0, "on": true}));
+    assert!(s.red_eyes(id)[0].pet && s.red_eyes(id)[0].catchlight);
+    assert_ne!(render(), pet);
+    s.undo().unwrap();
+    assert_eq!(render(), pet);
+
+    // the tool's reset
+    run("develop.merge", json!({"settings": {"red_eye": []}, "label": "Reset Red Eye"}));
+    assert_eq!(render(), plain);
+    assert!(s.red_eyes(u64::MAX).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn masks_list_their_shape_and_adjustments() {
     let s = MobileSession::demo();
     let id = first_photo(&s);

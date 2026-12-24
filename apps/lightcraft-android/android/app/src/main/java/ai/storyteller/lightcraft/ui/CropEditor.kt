@@ -91,6 +91,7 @@ class CropEditor(private val vm: AppViewModel) {
         when (ed.tool) {
             MainTool.MASKING -> vm.masking.refreshMasks()
             MainTool.REMOVE -> vm.spots.refreshSpots()
+            MainTool.RED_EYE -> vm.redEye.refresh()
             else -> {}
         }
     }

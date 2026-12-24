@@ -4,8 +4,10 @@ import ai.storyteller.lightcraft.core.CropFrame
 import ai.storyteller.lightcraft.core.DevelopControl
 import ai.storyteller.lightcraft.core.PhotoFlag
 import ai.storyteller.lightcraft.core.SliderTrack
+import ai.storyteller.lightcraft.core.ViewGeometry
 import ai.storyteller.lightcraft.core.PhotoInfo
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -41,6 +43,19 @@ class LayoutLogicTest {
         assertEquals(4, segments(days, "captureDate", "hour").size)
         // every photo here was imported at the same hour
         assertEquals(1, segments(days, "importDate", "day").size)
+    }
+
+    @Test
+    fun aDragOverAnEyeSpansItsCircle() {
+        // a 400 × 200 photo turned a quarter: the view (100 × 200 on screen, from 50, 0) shows it upright
+        val turned = ViewGeometry(listOf(0.0, -1.0, 1.0, 0.0, 0.0, 1.0), 400.0, 200.0)
+        val map = ViewMap(turned, Rect(50f, 0f, 150f, 200f))
+        val eye = draggedEye(map, Offset(65f, 40f), Offset(85f, 40f))
+        // down the screen is across the photo, across the screen is up it
+        assertEquals(0.2, eye.x, 1e-6)
+        assertEquals(0.75, eye.y, 1e-6)
+        // 10 screen pixels are 20 of the photo's 400
+        assertEquals(0.05, eye.radius, 1e-6)
     }
 
     @Test

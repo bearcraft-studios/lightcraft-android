@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,11 +56,19 @@ private const val HUE_HANDLE_OUT = 12f
 fun GradingWheel(vm: AppViewModel, range: String, hue: Double, sat: Double, active: Boolean = true, alpha: Float = 1f, onSwipe: (Int) -> Unit = {}) {
     val current by rememberUpdatedState(hue to sat)
     val swipe by rememberUpdatedState(onSwipe)
+    val wheelName = stringResource(
+        when (range) {
+            "shadows" -> R.string.edit_shadows_wheel
+            "midtones" -> R.string.edit_midtones_wheel
+            "highlights" -> R.string.edit_highlights_wheel
+            else -> R.string.edit_global_wheel
+        },
+    )
     Canvas(
         Modifier
             .fillMaxSize()
             .graphicsLayer { this.alpha = alpha }
-            .semantics { contentDescription = "$range wheel" }
+            .semantics { contentDescription = wheelName }
             .then(
                 if (!active) {
                     Modifier

@@ -14,6 +14,11 @@ import org.junit.Test
 
 /** The screens' pure helpers: the grid's days and the white balance selector's point on the photo. */
 class LayoutLogicTest {
+    // the English fallbacks the screens pass in from their string resources
+    private fun segments(photos: List<PhotoInfo>, sortKey: String, unit: String) = segments(photos, sortKey, unit, "Unknown date")
+
+    private fun aspectName(frame: CropFrame) = aspectName(frame, "Original", "Custom")
+
     private fun photo(id: Int, captured: String?, aspect: Double = 1.5) = PhotoInfo(
         id.toULong(), "IMG_$id.jpg", "JPEG", false, 4000u, 3000u, captured, 0u, PhotoFlag.UNFLAGGED, false, 0u, "", "", "", aspect, "2026-10-01T10:00:00", null,
     )

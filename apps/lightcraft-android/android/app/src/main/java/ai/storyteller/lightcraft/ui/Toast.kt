@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,7 +59,7 @@ fun LcToast(data: SnackbarData) {
         Spacer(Modifier.width(10.dp))
         Box(Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
         Box(
-            Modifier.size(40.dp).clickable(role = Role.Button) { data.dismiss() }.semantics { contentDescription = "Close" },
+            Modifier.size(40.dp).clickable(role = Role.Button) { data.dismiss() }.describedAs(stringResource(R.string.common_close)),
             contentAlignment = Alignment.Center,
         ) {
             MdIcon(MdIcon.Close, null, tint = Color.White, size = 18.dp)

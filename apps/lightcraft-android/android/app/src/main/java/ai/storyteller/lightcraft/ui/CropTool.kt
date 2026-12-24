@@ -1,7 +1,9 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.CropFrame
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -439,8 +442,8 @@ private fun BoxScope.CropButtons(vm: AppViewModel, ed: EditorState, frame: CropF
             .padding(start = 16.dp, bottom = 16.5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RoundButton(LcIcon.SwapAspect, "Swap aspect") { vm.cropping.cropCommand("crop.rotateAspect") }
-        RoundButton(if (locked) LcIcon.Lock else LcIcon.Unlock, if (locked) "Aspect locked" else "Aspect unlocked") {
+        RoundButton(LcIcon.SwapAspect, stringResource(R.string.crop_swap_aspect)) { vm.cropping.cropCommand("crop.rotateAspect") }
+        RoundButton(if (locked) LcIcon.Lock else LcIcon.Unlock, if (locked) stringResource(R.string.crop_aspect_locked) else stringResource(R.string.crop_aspect_unlocked)) {
             // lock the crop's present shape, where it is (the reference's): "original" would refit it
             vm.cropping.setCropAspect(if (locked) "free" else "current")
         }
@@ -452,23 +455,23 @@ private fun BoxScope.CropButtons(vm: AppViewModel, ed: EditorState, frame: CropF
             exit = fadeOut(tween(150)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Bottom),
         ) {
             Column(Modifier.padding(bottom = 24.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CropPill(LcIcon.FixAngle, "Straighten") {
+                CropPill(LcIcon.FixAngle, stringResource(R.string.crop_straighten)) {
                     more = false
                     vm.cropping.cropCommand("crop.autoStraighten")
                 }
-                CropPill(LcIcon.FlipV, "Flip V") {
+                CropPill(LcIcon.FlipV, stringResource(R.string.crop_flip_v)) {
                     more = false
                     vm.cropping.cropCommand("photo.flipVertical", photo = true)
                 }
-                CropPill(LcIcon.FlipH, "Flip H") {
+                CropPill(LcIcon.FlipH, stringResource(R.string.crop_flip_h)) {
                     more = false
                     vm.cropping.cropCommand("photo.flipHorizontal", photo = true)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RoundButton(MdIcon.RotateRight, "Rotate", iconSize = 26.dp) { vm.cropping.cropCommand("photo.rotateRight", photo = true) }
-            RoundButton(if (more) MdIcon.MoreVert else MdIcon.MoreHoriz, "More crop options", iconSize = 29.dp, on = more) { more = !more }
+            RoundButton(MdIcon.RotateRight, stringResource(R.string.crop_rotate), iconSize = 26.dp) { vm.cropping.cropCommand("photo.rotateRight", photo = true) }
+            RoundButton(if (more) MdIcon.MoreVert else MdIcon.MoreHoriz, stringResource(R.string.crop_more_crop_options), iconSize = 29.dp, on = more) { more = !more }
         }
     }
 }
@@ -525,19 +528,19 @@ private fun ratioId(r: Pair<Double, Double>) = "${num(r.first)}x${num(r.second)}
 private fun ratioName(r: Pair<Double, Double>, upright: Boolean) = if (upright) "${num(r.second)} × ${num(r.first)}" else "${num(r.first)} × ${num(r.second)}"
 
 /** A social format of Crop's Aspect: its id, its name in its group's list, the pill's and its shape (its own way round). */
-data class CropFormat(val id: String, val name: String, val pill: String, val w: Double, val h: Double)
+data class CropFormat(val id: String, @StringRes val name: Int, @StringRes val pill: Int, val w: Double, val h: Double)
 
 /** Instagram's formats, as the reference lists them: a square, a story, a portrait, a landscape and the profile photo. */
 val instagramFormats = listOf(
-    CropFormat("ig.square", "Square", "Instagram square", 1.0, 1.0),
-    CropFormat("ig.story", "Story", "Instagram story", 9.0, 16.0),
-    CropFormat("ig.portrait", "Portrait", "Instagram portrait", 4.0, 5.0),
-    CropFormat("ig.landscape", "Landscape", "Instagram landscape", 16.0, 9.0),
-    CropFormat("ig.profile", "Profile photo", "Instagram profile photo", 1.0, 1.0),
+    CropFormat("ig.square", R.string.crop_format_square, R.string.crop_pill_instagram_square, 1.0, 1.0),
+    CropFormat("ig.story", R.string.crop_format_story, R.string.crop_pill_instagram_story, 9.0, 16.0),
+    CropFormat("ig.portrait", R.string.crop_format_portrait, R.string.crop_pill_instagram_portrait, 4.0, 5.0),
+    CropFormat("ig.landscape", R.string.crop_format_landscape, R.string.crop_pill_instagram_landscape, 16.0, 9.0),
+    CropFormat("ig.profile", R.string.crop_format_profile_photo, R.string.crop_pill_instagram_profile_photo, 1.0, 1.0),
 )
 
 /** TikTok's one format: an upright 9:16 video. */
-val tiktokFormats = listOf(CropFormat("tiktok.video", "Video", "TikTok video", 9.0, 16.0))
+val tiktokFormats = listOf(CropFormat("tiktok.video", R.string.crop_format_video, R.string.crop_pill_tiktok_video, 9.0, 16.0))
 
 /** The social format [picked] last, while [frame]'s lock still has its shape the same way round. */
 fun cropFormat(frame: CropFrame, picked: String?): CropFormat? {
@@ -568,16 +571,23 @@ fun shownAspect(frame: CropFrame, format: String? = null): String = cropFormat(f
 }
 
 /** The name of the crop's aspect, for the top bar's pill. */
-fun aspectName(frame: CropFrame, format: String? = null): String = cropFormat(frame, format)?.pill ?: when (val id = shownAspect(frame)) {
-    "original" -> "Original"
-    else -> ratios.firstOrNull { ratioId(it) == id }?.let { ratioName(it, frame.height > frame.width) } ?: "Custom"
+fun aspectName(frame: CropFrame, original: String, custom: String): String = when (val id = shownAspect(frame)) {
+    "original" -> original
+    else -> ratios.firstOrNull { ratioId(it) == id }?.let { ratioName(it, frame.height > frame.width) } ?: custom
+}
+
+/** [aspectName], or the picked social format's own name. */
+@Composable
+fun cropPill(frame: CropFrame, format: String?): String {
+    val social = cropFormat(frame, format) ?: return aspectName(frame, stringResource(R.string.crop_original), stringResource(R.string.crop_custom))
+    return stringResource(social.pill)
 }
 
 /** Crop's panel: Aspect (the crop's shape) and Geometry (Upright, constrain and the manual transforms), tabs at 16 sp (the reference's 17 in its narrower face). */
 @Composable
 fun CropSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
     Column(modifier) {
-        Tabs(listOf("aspect" to "Aspect", "geometry" to "Geometry"), ed.cropTab, bottomPadding = 0.dp, textSize = 16f, tabPad = 38.dp, linePad = 22.dp) { vm.cropping.setCropTab(it) }
+        Tabs(listOf("aspect" to stringResource(R.string.crop_aspect), "geometry" to stringResource(R.string.crop_geometry)), ed.cropTab, bottomPadding = 0.dp, textSize = 16f, tabPad = 38.dp, linePad = 22.dp) { vm.cropping.setCropTab(it) }
         when (ed.cropTab) {
             "geometry" -> CropGeometry(vm, ed)
             else -> CropAspect(vm, ed)
@@ -638,10 +648,10 @@ private fun CropAspect(vm: AppViewModel, ed: EditorState) {
     val upright = frame != null && frame.height > frame.width
     var open by remember { mutableStateOf<String?>(null) }
     val tiles: @Composable () -> Unit = {
-        CropTile("Original", selected = current == "original", onClick = { vm.cropping.setCropAspect("original", level = true) }) { LcIcon(LcIcon.Original, null, tint = it, size = 22.dp) }
+        CropTile(stringResource(R.string.crop_original), selected = current == "original", onClick = { vm.cropping.setCropAspect("original", level = true) }) { LcIcon(LcIcon.Original, null, tint = it, size = 22.dp) }
         Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 40.dp).background(Lc.toolDivider))
         Box {
-            CropTile("Ratios", selected = open == "ratios" || ratios.any { ratioId(it) == current }, onClick = { open = "ratios" }) { LcIcon(LcIcon.Ratios, null, tint = it, size = 26.dp) }
+            CropTile(stringResource(R.string.crop_ratios), selected = open == "ratios" || ratios.any { ratioId(it) == current }, onClick = { open = "ratios" }) { LcIcon(LcIcon.Ratios, null, tint = it, size = 26.dp) }
             if (open == "ratios") {
                 val items = ratios.map { r -> AspectItem(ratioId(r), ratioName(r, upright), if (upright) r.second else r.first, if (upright) r.first else r.second) }
                 AspectList(items, current, onDismiss = { open = null }) { id ->
@@ -654,7 +664,7 @@ private fun CropAspect(vm: AppViewModel, ed: EditorState) {
             Box {
                 CropTile(group, selected = open == group || formats.any { it.id == current }, onClick = { open = group }) { MdIcon(icon, null, tint = it, size = 24.dp) }
                 if (open == group) {
-                    AspectList(formats.map { AspectItem(it.id, it.name, it.w, it.h) }, current, onDismiss = { open = null }) { id ->
+                    AspectList(formats.map { AspectItem(it.id, stringResource(it.name), it.w, it.h) }, current, onDismiss = { open = null }) { id ->
                         open = null
                         formats.firstOrNull { it.id == id }?.let(vm.cropping::setCropFormat)
                     }
@@ -769,32 +779,32 @@ private fun CropGeometry(vm: AppViewModel, ed: EditorState) {
         item(key = "upright") {
             // the reference's five: auto, level, vertical and full 7.8 dp apart, guided set apart after them
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.8.dp, Alignment.CenterHorizontally)) {
-                listOf(Triple("auto", "Auto", LcIcon.SectionAuto), Triple("level", "Level", LcIcon.Level), Triple("vertical", "Vertical", LcIcon.Vertical), Triple("full", "Full", LcIcon.FullUpright))
+                listOf(Triple("auto", stringResource(R.string.crop_auto), LcIcon.SectionAuto), Triple("level", stringResource(R.string.crop_level), LcIcon.Level), Triple("vertical", stringResource(R.string.crop_vertical), LcIcon.Vertical), Triple("full", stringResource(R.string.crop_full), LcIcon.FullUpright))
                     .forEach { (id, label, icon) ->
                         SquareTile(icon, label, selected = upright == id) { vm.cropping.cropCommand("geometry.upright", JSONObject().put("mode", if (upright == id) "off" else id)) }
                     }
                 // 24.3 dp from Full: the row's 7.8 dp each side of this
                 Spacer(Modifier.width(8.7.dp))
-                SquareTile(LcIcon.Guided, "Guided", selected = upright == "guided") { vm.cropping.setGuided(upright != "guided") }
+                SquareTile(LcIcon.Guided, stringResource(R.string.crop_guided), selected = upright == "guided") { vm.cropping.setGuided(upright != "guided") }
             }
         }
         if (upright == "guided") {
             item(key = "guided") {
                 Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Draw up to four guides on the photo along lines that should be straight up or level.",
+                        stringResource(R.string.crop_draw_up_to_four_guides_on_the),
                         color = Lc.panelTextSoft,
                         fontFamily = Inter,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
                     )
-                    if (ed.guides.isNotEmpty()) PanelButton("Clear", LcIcon.Trash) { vm.cropping.clearGuides() }
+                    if (ed.guides.isNotEmpty()) PanelButton(stringResource(R.string.crop_clear), LcIcon.Trash) { vm.cropping.clearGuides() }
                 }
             }
         }
-        item(key = "constrain") { SwitchRow("Constrain Crop", ed.state?.constrainCrop == true, inset = 32.dp, textSize = 15f) { vm.cropping.setConstrainCrop(it) } }
+        item(key = "constrain") { SwitchRow(stringResource(R.string.crop_constrain_crop), ed.state?.constrainCrop == true, inset = 32.dp, textSize = 15f) { vm.cropping.setConstrainCrop(it) } }
         item(key = "heading") {
-            Text("Manual Transforms", color = Lc.panelTextSoft, fontFamily = Inter, fontSize = 15.5.sp, modifier = Modifier.padding(start = 32.dp, top = 6.dp, bottom = 14.dp))
+            Text(stringResource(R.string.crop_manual_transforms), color = Lc.panelTextSoft, fontFamily = Inter, fontSize = 15.5.sp, modifier = Modifier.padding(start = 32.dp, top = 6.dp, bottom = 14.dp))
         }
         items(listOf("optics.distortion", "geometry.vertical", "geometry.horizontal", "geometry.rotate", "geometry.aspect", "geometry.scale", "geometry.offsetX", "geometry.offsetY"), key = { it }) { id ->
             ed.control(id)?.let { c ->
@@ -803,7 +813,7 @@ private fun CropGeometry(vm: AppViewModel, ed: EditorState) {
                     onChange = { vm.onControlChange(c, it) },
                     onFinished = vm::onControlChangeFinished,
                     onReset = { vm.resetControl(c) },
-                    label = if (id == "optics.distortion") "Distortion" else c.label,
+                    label = if (id == "optics.distortion") stringResource(R.string.crop_distortion) else c.label,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }

@@ -9,7 +9,10 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -275,3 +278,6 @@ fun LightcraftTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme
         content = content,
     )
 }
+
+/** What a screen reader says for it: [text] may come from resources, which a `semantics` block can't read. */
+fun Modifier.describedAs(text: String): Modifier = semantics { contentDescription = text }

@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.DevelopControl
 import ai.storyteller.lightcraft.core.SliderTrack
 import ai.storyteller.lightcraft.core.SpotInfo
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -274,13 +276,13 @@ fun SpotMenuSheet(vm: AppViewModel, ed: EditorState, onDismiss: () -> Unit) {
     LcSheet(onDismiss, background = spotMenuColor) {
         Spacer(Modifier.height(8.dp))
         removeModes.forEach { (id, label, icon) ->
-            SpotMenuRow(icon, label, checked = spot?.mode == id) {
+            SpotMenuRow(icon, stringResource(label), checked = spot?.mode == id) {
                 onDismiss()
                 vm.spots.setRemoveMode(id)
             }
         }
         if (spot != null && spot.mode != "remove") {
-            SpotMenuRow(MdIcon.RotateRight, "New source") {
+            SpotMenuRow(MdIcon.RotateRight, stringResource(R.string.remove_new_source)) {
                 onDismiss()
                 vm.spots.newSpotSource()
             }
@@ -298,14 +300,14 @@ private fun SpotMenuRow(icon: Glyph, label: String, checked: Boolean = false, on
     ) {
         GlyphIcon(icon, null, tint = spotMenuText, size = 22.dp)
         Text(label, color = spotMenuText, fontFamily = Inter, fontSize = 16.sp, modifier = Modifier.padding(start = 32.dp).weight(1f))
-        if (checked) MdIcon(MdIcon.Check, "Selected", tint = spotMenuText)
+        if (checked) MdIcon(MdIcon.Check, stringResource(R.string.common_selected), tint = spotMenuText)
     }
 }
 
 private val spotMenuText = Color(0xFFEBEBEB)
 
 /** How Remove takes things away: its name and icon. */
-private val removeModes = listOf<Triple<String, String, Glyph>>(Triple("remove", "Remove", LcIcon.Heal), Triple("heal", "Heal", MdIcon.Healing), Triple("clone", "Clone", LcIcon.Clone))
+private val removeModes = listOf<Triple<String, Int, Glyph>>(Triple("remove", R.string.remove_mode_remove, LcIcon.Heal), Triple("heal", R.string.remove_mode_heal, MdIcon.Healing), Triple("clone", R.string.remove_mode_clone, LcIcon.Clone))
 
 /**
  * Remove's panel, as the reference's: the way it takes things away (a 40 dp blue button, its name
@@ -326,23 +328,23 @@ fun RemoveSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
             LazyColumn(Modifier.sheetList(), contentPadding = PaddingValues(bottom = 16.dp)) {
                 item(key = "head") {
                     Row(Modifier.fillMaxWidth().height(48.dp).padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clickable(role = Role.Button) { refine = false }.semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(48.dp).clickable(role = Role.Button) { refine = false }.describedAs(stringResource(R.string.common_back)), contentAlignment = Alignment.Center) {
                             LcIcon(LcIcon.Back, null, tint = Lc.panelText, size = 22.dp, weight = 1.2f)
                         }
-                        Text("Refine", color = Lc.panelText, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        if (selected != null) PanelButton("Delete", LcIcon.Trash) { vm.spots.deleteSpot() }
+                        Text(stringResource(R.string.remove_refine), color = Lc.panelText, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        if (selected != null) PanelButton(stringResource(R.string.common_delete), LcIcon.Trash) { vm.spots.deleteSpot() }
                     }
                 }
                 item(key = "size") {
-                    val c = brushControl("brush.size", "Size", 2.0, 100.0, 25.0, size)
+                    val c = brushControl("brush.size", stringResource(R.string.remove_size), 2.0, 100.0, 25.0, size)
                     DevelopSlider(c, onChange = { vm.spots.setBrush(size = (it / 1000).toFloat()) }, onFinished = { vm.spots.brushDone() }, onReset = { vm.spots.setBrush(size = 0.025f); vm.spots.brushDone() })
                 }
                 item(key = "feather") {
-                    val c = brushControl("brush.feather", "Feather", 0.0, 100.0, 50.0, feather)
+                    val c = brushControl("brush.feather", stringResource(R.string.remove_feather), 0.0, 100.0, 50.0, feather)
                     DevelopSlider(c, onChange = { vm.spots.setBrush(feather = it.toFloat()) }, onFinished = { vm.spots.brushDone() }, onReset = { vm.spots.setBrush(feather = 50f); vm.spots.brushDone() })
                 }
                 item(key = "opacity") {
-                    val c = brushControl("brush.opacity", "Opacity", 1.0, 100.0, 100.0, opacity)
+                    val c = brushControl("brush.opacity", stringResource(R.string.remove_opacity), 1.0, 100.0, 100.0, opacity)
                     DevelopSlider(c, onChange = { vm.spots.setBrush(opacity = it.toFloat()) }, onFinished = { vm.spots.brushDone() }, onReset = { vm.spots.setBrush(opacity = 100f); vm.spots.brushDone() })
                 }
             }
@@ -352,7 +354,7 @@ fun RemoveSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
         val sideways = LocalSheetLimit.current == null
         LazyColumn(Modifier.sheetList(), contentPadding = PaddingValues(top = 20.dp, bottom = 8.dp)) {
             item(key = "mode-size") {
-                val c = brushControl("brush.size", "Size", 2.0, 100.0, 25.0, size)
+                val c = brushControl("brush.size", stringResource(R.string.remove_size), 2.0, 100.0, 25.0, size)
                 val slider = @Composable { m: Modifier ->
                     DevelopSlider(
                         c,
@@ -379,7 +381,7 @@ fun RemoveSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 68.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f))
                     // as the reference's: faint until there is a spot to refine
-                    PanelButton("Refine", LcIcon.Pencil, enabled = ed.spots.isNotEmpty()) { refine = true }
+                    PanelButton(stringResource(R.string.remove_refine), LcIcon.Pencil, enabled = ed.spots.isNotEmpty()) { refine = true }
                 }
             }
         }
@@ -394,7 +396,9 @@ fun RemoveSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
 @Composable
 private fun RemoveModeButton(mode: String, pill: Boolean = false, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val (_, label, icon) = removeModes.firstOrNull { it.first == mode } ?: removeModes.first()
+    val (_, modeName, icon) = removeModes.firstOrNull { it.first == mode } ?: removeModes.first()
+    val label = stringResource(modeName)
+    val description = stringResource(R.string.remove_change_mode, label)
     Column(modifier.then(if (pill) Modifier else Modifier.width(40.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
             Box(
@@ -403,7 +407,7 @@ private fun RemoveModeButton(mode: String, pill: Boolean = false, modifier: Modi
                     .clip(RoundedCornerShape(5.dp))
                     .background(Lc.primaryBlue)
                     .clickable(role = Role.DropdownList) { open = true }
-                    .semantics { contentDescription = "$label: change how spots are removed" },
+                    .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center,
             ) {
                 if (pill) {
@@ -426,7 +430,8 @@ private fun RemoveModeButton(mode: String, pill: Boolean = false, modifier: Modi
                 Popup(offset = at, onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
                     // a hairline edge under the rows: the blue one covers it, as the reference's
                     Column(Modifier.width(126.dp).background(modeMenu).drawBehind { drawRect(modeMenuEdge, Offset(0.5f, 0.5f), Size(size.width - 1f, size.height - 1f), style = Stroke(1f)) }) {
-                        removeModes.forEach { (id, name, ic) ->
+                        removeModes.forEach { (id, modeLabel, ic) ->
+                            val name = stringResource(modeLabel)
                             val on = id == mode
                             Row(
                                 Modifier

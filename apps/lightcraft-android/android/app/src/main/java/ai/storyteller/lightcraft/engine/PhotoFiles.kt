@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.engine
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.ExportedFile
 import android.content.ClipData
 import android.content.ContentValues
@@ -69,9 +70,9 @@ object PhotoFiles {
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val uri = resolver.insert(collection, values) ?: throw IOException("can't create ${file.fileName} in Pictures")
+        val uri = resolver.insert(collection, values) ?: throw IOException(context.getString(R.string.export_cant_create, file.fileName))
         try {
-            val out = resolver.openOutputStream(uri) ?: throw IOException("can't write ${file.fileName}")
+            val out = resolver.openOutputStream(uri) ?: throw IOException(context.getString(R.string.export_cant_write, file.fileName))
             out.use { it.write(file.bytes) }
             resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) {

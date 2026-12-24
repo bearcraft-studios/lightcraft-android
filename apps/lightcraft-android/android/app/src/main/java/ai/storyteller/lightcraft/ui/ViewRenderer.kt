@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.MaskOverlay
 import ai.storyteller.lightcraft.engine.Engine
 import ai.storyteller.lightcraft.engine.toImageBitmap
@@ -145,7 +146,7 @@ class ViewRenderer(private val vm: AppViewModel) {
                     }
                     .onFailure {
                         vm.cropping.takePendingCrop(ed, req.seq)
-                        if (!req.draft) vm.say("Can't show ${ed.info.fileName}: ${it.message}")
+                        if (!req.draft) vm.say(vm.str(R.string.editor_cant_show, ed.info.fileName, it.message))
                     }
                 ed.rendering = false
             }

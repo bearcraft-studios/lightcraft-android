@@ -151,7 +151,7 @@ class MaskEditor(private val vm: AppViewModel, private val prefs: SharedPreferen
             runCatching {
                 e.command {
                     val mark = historyDepth()
-                    beginAdjustment(kindLabel(kind))
+                    beginAdjustment(kindHistoryLabel(kind))
                     execute(if (op == null) "mask.add" else "mask.addComponent", params.toString())
                     Triple(mark, masks(ed.photoId), selectedMask() to viewGeometry(ed.photoId))
                 }
@@ -188,7 +188,7 @@ class MaskEditor(private val vm: AppViewModel, private val prefs: SharedPreferen
             runCatching {
                 e.command {
                     val mark = historyDepth()
-                    beginAdjustment(kindLabel(part.kind))
+                    beginAdjustment(kindHistoryLabel(part.kind))
                     mark
                 }
             }.onSuccess { picker.mark = it }

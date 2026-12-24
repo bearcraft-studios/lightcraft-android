@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.AlbumInfo
 import ai.storyteller.lightcraft.engine.DeviceAccess
 import ai.storyteller.lightcraft.engine.DeviceMedia
@@ -140,7 +141,7 @@ class DeviceGallery(private val vm: AppViewModel, private val prefs: SharedPrefe
         importDevice(chosenDevicePhotos()) { e ->
             val made = runCatching { JSONObject(e.command { execute("album.create", JSONObject().put("name", name.trim()).toString()) }).optLong("id", -1L) }.getOrDefault(-1L)
             if (made < 0) {
-                vm.say("The album couldn't be made")
+                vm.say(vm.str(R.string.gallery_album_not_made))
                 null
             } else {
                 made.toULong()
@@ -188,7 +189,7 @@ class DeviceGallery(private val vm: AppViewModel, private val prefs: SharedPrefe
                 false -> staged.filter { it.second.name !in same }.map { it.second }
             }
             withContext(Dispatchers.IO) { (staged.map { it.second } - files.toSet()).forEach { it.delete() } }
-            if (staged.isEmpty()) vm.say("Import failed: the selected files couldn't be read")
+            if (staged.isEmpty()) vm.say(vm.str(R.string.import_failed, vm.str(R.string.import_files_unreadable)))
             if (files.isEmpty()) return@launch
             vm.importFiles(album(e), duplicates = take == true) { files }
         }

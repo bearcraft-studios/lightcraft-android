@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -129,7 +131,7 @@ fun LcOverlay(onDismiss: () -> Unit, alignment: Alignment, content: @Composable 
                     .fillMaxSize()
                     .background(overlayDim)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
-                    .semantics { contentDescription = "Close sheet" },
+                    .describedAs(stringResource(R.string.sheet_close_sheet)),
             )
         }
         AnimatedVisibility(
@@ -227,7 +229,7 @@ fun LcPopupCard(onDismiss: () -> Unit, at: PopupPlacement, content: @Composable 
             Modifier
                 .fillMaxSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
-                .semantics { contentDescription = "Close sheet" },
+                .describedAs(stringResource(R.string.sheet_close_sheet)),
         ) {
             Column(
                 Modifier

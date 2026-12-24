@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.DevelopControl
 import ai.storyteller.lightcraft.core.MaskInfo
 import ai.storyteller.lightcraft.core.SliderTrack
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -192,7 +194,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
     val title = @Composable { top: Dp ->
         Row(Modifier.fillMaxWidth().padding(top = top), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (picker.color) "Select color" else "Select luminance",
+                if (picker.color) stringResource(R.string.masks_select_color) else stringResource(R.string.masks_select_luminance),
                 color = Color.White,
                 fontFamily = Inter,
                 fontWeight = FontWeight.Bold,
@@ -202,7 +204,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
             Box(Modifier.padding(end = 8.dp)) {
                 BarButton(
                     LcIcon.MaskOverlay,
-                    if (ed.showMaskOverlay) "Hide mask" else "Show mask",
+                    if (ed.showMaskOverlay) stringResource(R.string.masks_hide_mask) else stringResource(R.string.masks_show_mask),
                     size = 48.dp,
                     tint = if (ed.showMaskOverlay) Lc.barIconOn else pickerText,
                     onClick = vm.masking::toggleMaskOverlay,
@@ -213,7 +215,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
     val controls = @Composable {
         if (picker.color) {
             val refine = ed.liveShape["refine"] ?: shape.optDouble("refine", 50.0)
-            val control = DevelopControl("mask.pickRefine", "Refine", "", "", 1.0, 100.0, 50.0, 1.0, 0u, refine.coerceIn(1.0, 100.0), SliderTrack.Plain)
+            val control = DevelopControl("mask.pickRefine", stringResource(R.string.masks_refine), "", "", 1.0, 100.0, 50.0, 1.0, 0u, refine.coerceIn(1.0, 100.0), SliderTrack.Plain)
             Spacer(Modifier.height(if (sideways) 23.dp else 12.dp))
             DevelopSlider(
                 control,
@@ -238,7 +240,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
     }
     val modes = @Composable {
         Row(Modifier.clip(RoundedCornerShape(4.dp)).background(modeOff)) {
-            listOf("point" to "Point", "area" to "Area").forEach { (id, label) ->
+            listOf("point" to stringResource(R.string.masks_point), "area" to stringResource(R.string.masks_area)).forEach { (id, label) ->
                 val on = picker.mode == id
                 Box(
                     Modifier
@@ -254,7 +256,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
             }
         }
     }
-    val cancel = @Composable { BarButton(MdIcon.Close, "Cancel", size = 40.dp, tint = pickerText, onClick = vm.masking::cancelRangePicker) }
+    val cancel = @Composable { BarButton(MdIcon.Close, stringResource(R.string.common_cancel), size = 40.dp, tint = pickerText, onClick = vm.masking::cancelRangePicker) }
     val apply = @Composable {
         Box(
             Modifier
@@ -265,7 +267,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
                 .clickable(enabled = picker.sampled, role = Role.Button, onClick = vm.masking::applyRangePicker),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Apply", color = if (picker.sampled) Color.White else applyOffText, fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(stringResource(R.string.common_apply), color = if (picker.sampled) Color.White else applyOffText, fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         }
     }
     if (sideways) {
@@ -274,7 +276,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
         Column(modifier.fillMaxWidth().fillMaxHeight().background(pickerSheet).padding(start = inset, end = inset, bottom = 28.dp)) {
             title(20.dp)
             Row(Modifier.padding(top = if (picker.color) 16.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Mode", color = pickerText, fontFamily = Inter, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = if (picker.color) 8.dp else 0.dp, end = 12.dp))
+                Text(stringResource(R.string.masks_mode), color = pickerText, fontFamily = Inter, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = if (picker.color) 8.dp else 0.dp, end = 12.dp))
                 modes()
             }
             controls()
@@ -293,7 +295,7 @@ fun RangePickerSheet(vm: AppViewModel, ed: EditorState, picker: RangePicker, mod
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             cancel()
             // the modes 108 dp in from the sheet's edge whatever the word's width (the reference's)
-            Text("Mode", color = pickerText, fontFamily = Inter, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 7.7.dp).width(52.3.dp))
+            Text(stringResource(R.string.masks_mode), color = pickerText, fontFamily = Inter, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 7.7.dp).width(52.3.dp))
             modes()
             Spacer(Modifier.weight(1f))
             apply()

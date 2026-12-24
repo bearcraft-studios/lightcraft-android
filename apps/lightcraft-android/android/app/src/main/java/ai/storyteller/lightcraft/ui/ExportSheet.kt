@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.DevelopControl
 import ai.storyteller.lightcraft.core.ImageSize
 import ai.storyteller.lightcraft.core.SliderTrack
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -301,7 +303,7 @@ data class ExportChoice(
         fun fromPrefs(text: String?): ExportChoice {
             val o = runCatching { JSONObject(text ?: "{}") }.getOrDefault(JSONObject())
             val d = ExportChoice()
-            fun pick(key: String, options: List<Pair<String, String>>, default: String) = o.optString(key, default).takeIf { v -> options.any { it.first == v } } ?: default
+            fun pick(key: String, options: List<Pair<String, *>>, default: String) = o.optString(key, default).takeIf { v -> options.any { it.first == v } } ?: default
             val oldEdge = o.optInt("longEdge", 0)
             val oldMeta = o.optString("metadata", "all")
             return ExportChoice(
@@ -332,18 +334,18 @@ data class ExportChoice(
     }
 }
 
-val exportFormats = listOf("jpeg" to "JPG", "tiff" to "TIF", "avif" to "AVIF", "dng" to "DNG", "original" to "Original")
-val exportDimensions = listOf("small" to "Small (2048 px)", "full" to "Full size", "custom" to "Custom")
+val exportFormats = listOf("jpeg" to "JPG", "tiff" to "TIF", "avif" to "AVIF", "dng" to "DNG", "original" to null)
+val exportDimensions = listOf("small" to R.string.export_small_2048, "full" to R.string.export_full_size, "custom" to R.string.export_custom)
 /** The reference's quality steps, 100 % to 10 %. */
 val exportQualities = (100 downTo 10 step 10).map { "$it" to "$it%" }
-val exportBitDepths = listOf("8" to "8 bits per channel", "16" to "16 bits per channel")
-val exportTiffCompressions = listOf("none" to "None", "lzw" to "LZW", "zip" to "ZIP")
-val exportNamings = listOf("original" to "File name", "dateName" to "Date - file name", "custom" to "Custom name", "date" to "Date")
-val exportSharpening = listOf("none" to "None", "screen" to "Screen", "glossy" to "Glossy paper", "matte" to "Matte paper")
-val exportSharpenAmounts = listOf("low" to "Low", "standard" to "Standard", "high" to "High")
+val exportBitDepths = listOf("8" to R.string.export_8_bits, "16" to R.string.export_16_bits)
+val exportTiffCompressions = listOf("none" to null, "lzw" to "LZW", "zip" to "ZIP")
+val exportNamings = listOf("original" to R.string.export_naming_file_name, "dateName" to R.string.export_naming_date_file_name, "custom" to R.string.export_naming_custom_name, "date" to R.string.export_naming_date)
+val exportSharpening = listOf("none" to R.string.export_sharpen_none, "screen" to R.string.export_sharpen_screen, "glossy" to R.string.export_sharpen_glossy_paper, "matte" to R.string.export_sharpen_matte_paper)
+val exportSharpenAmounts = listOf("low" to R.string.export_amount_low, "standard" to R.string.export_amount_standard, "high" to R.string.export_amount_high)
 val exportColorSpaces = listOf("srgb" to "sRGB", "displayP3" to "Display P3", "adobeRgb" to "Adobe RGB (1998)", "proPhoto" to "ProPhoto RGB")
 /** The border's shapes, in the reference's order: the photo's own, an even margin, then fixed ratios. */
-val exportBorderRatios = listOf("original" to "Original", "even" to "Even", "1:1" to "1:1", "2:3" to "2:3", "3:2" to "3:2", "4:5" to "4:5", "5:4" to "5:4", "9:16" to "9:16", "2:1" to "2:1")
+val exportBorderRatios = listOf("original" to null, "even" to null, "1:1" to "1:1", "2:3" to "2:3", "3:2" to "3:2", "4:5" to "4:5", "5:4" to "5:4", "9:16" to "9:16", "2:1" to "2:1")
 
 /**
  * A border's margins around a `w × h` photo (left, right, top, bottom), as the engine's export draws
@@ -378,17 +380,17 @@ private val lineColor = Color(0xFF1A1A1A)
 @Composable
 fun ShareSheet(onDismiss: () -> Unit, onShareTo: () -> Unit, onExportAs: () -> Unit, onSave: () -> Unit) {
     LcSheet(onDismiss) {
-        SheetHeading("Share")
+        SheetHeading(stringResource(R.string.export_share))
         SheetDivider()
-        SheetRow(LcIcon.Share, "Share to…") {
+        SheetRow(LcIcon.Share, stringResource(R.string.export_share_to_more)) {
             onDismiss()
             onShareTo()
         }
-        SheetRow(LcIcon.Sliders, "Export as…") {
+        SheetRow(LcIcon.Sliders, stringResource(R.string.export_export_as_more)) {
             onDismiss()
             onExportAs()
         }
-        SheetRow(LcIcon.Download, "Save copy to device") {
+        SheetRow(LcIcon.Download, stringResource(R.string.export_save_copy_to_device)) {
             onDismiss()
             onSave()
         }
@@ -418,44 +420,44 @@ fun ExportSheet(vm: AppViewModel, ed: EditorState, share: Boolean, onDismiss: ()
         Column(Modifier.fillMaxSize().background(pageColor).windowInsetsPadding(WindowInsets.systemBars).imePadding()) {
             when (page) {
                 "more" -> {
-                    PageBar("More options", back = true, onClose = { page = "main" })
+                    PageBar(stringResource(R.string.export_more_options), back = true, onClose = { page = "main" })
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 48.dp)) { MoreOptions(c, ed) { c = it } }
                 }
                 "watermark" -> {
-                    PageBar("Customize watermark", back = true, onClose = { page = "main" })
+                    PageBar(stringResource(R.string.export_customize_watermark), back = true, onClose = { page = "main" })
                     WatermarkEditor(vm, ed, c) { c = it }
                 }
                 "border" -> {
-                    PageBar("Border options", back = true, onClose = { page = "main" })
+                    PageBar(stringResource(R.string.export_border_options), back = true, onClose = { page = "main" })
                     BorderEditor(vm, ed, c) { c = it }
                 }
                 else -> {
-                    PageBar(if (share) "Share as" else "Export as", back = false, onClose = onDismiss, onApply = apply)
+                    PageBar(if (share) stringResource(R.string.export_share_as) else stringResource(R.string.export_export_as), back = false, onClose = onDismiss, onApply = apply)
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp)) {
                         // the reference's first line: Settings and which of its four the settings are
                         SettingsLine(c) { c = it }
                         MainOptions(c, ed, full) { c = it }
                         if (c.rendered) {
                             Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(1.dp).background(fieldEdge))
-                            OptionSwitch("Include watermark", c.watermark, inset = 20.dp) { c = c.copy(watermark = it) }
+                            OptionSwitch(stringResource(R.string.export_include_watermark), c.watermark, inset = 20.dp) { c = c.copy(watermark = it) }
                             if (c.watermark) {
                                 Row(
                                     Modifier.padding(start = 36.dp, end = 20.dp).fillMaxWidth().height(48.dp).clickable(role = Role.Button) { page = "watermark" },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(if (c.wm.usable) "Customize" else "Customize (add its text or graphic)", color = valueColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                    Text(if (c.wm.usable) stringResource(R.string.export_customize) else stringResource(R.string.export_customize_add_its_text_or_graphic), color = valueColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
                                     MdIcon(MdIcon.ChevronRight, null, tint = labelColor)
                                 }
                             }
                             // a border, as the reference's: a switch, then Customize
                             Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(1.dp).background(fieldEdge))
-                            OptionSwitch("Include border", c.border, inset = 20.dp) { c = c.copy(border = it) }
+                            OptionSwitch(stringResource(R.string.export_include_border), c.border, inset = 20.dp) { c = c.copy(border = it) }
                             if (c.border) {
                                 Row(
                                     Modifier.padding(start = 36.dp, end = 20.dp).fillMaxWidth().height(48.dp).clickable(role = Role.Button) { page = "border" },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("Customize", color = valueColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                    Text(stringResource(R.string.export_customize), color = valueColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
                                     MdIcon(MdIcon.ChevronRight, null, tint = labelColor)
                                 }
                             }
@@ -464,7 +466,7 @@ fun ExportSheet(vm: AppViewModel, ed: EditorState, share: Boolean, onDismiss: ()
                         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
                             Box(Modifier.fillMaxWidth().height(1.dp).background(fieldEdge))
                             Row(Modifier.fillMaxWidth().height(48.dp).clickable(role = Role.Button) { page = "more" }, verticalAlignment = Alignment.CenterVertically) {
-                                Text("More options", color = titleColor, fontFamily = Inter, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                                Text(stringResource(R.string.export_more_options), color = titleColor, fontFamily = Inter, fontSize = 17.sp, modifier = Modifier.weight(1f))
                                 MdIcon(MdIcon.ChevronRight, null, tint = titleColor)
                             }
                             Box(Modifier.fillMaxWidth().height(1.dp).background(fieldEdge))
@@ -480,77 +482,82 @@ fun ExportSheet(vm: AppViewModel, ed: EditorState, share: Boolean, onDismiss: ()
 @Composable
 private fun PageBar(title: String, back: Boolean, onClose: () -> Unit, onApply: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        BarButton(if (back) MdIcon.ArrowBack else MdIcon.Close, if (back) "Back" else "Cancel", size = 56.dp, tint = titleColor, onClick = onClose)
+        BarButton(if (back) MdIcon.ArrowBack else MdIcon.Close, if (back) stringResource(R.string.common_back) else stringResource(R.string.common_cancel), size = 56.dp, tint = titleColor, onClick = onClose)
         Text(title, color = titleColor, fontFamily = Inter, fontSize = 17.sp, modifier = Modifier.padding(start = 3.dp).weight(1f))
-        onApply?.let { BarButton(MdIcon.Check, "Apply", size = 56.dp, tint = titleColor, onClick = it) }
+        onApply?.let { BarButton(MdIcon.Check, stringResource(R.string.common_apply), size = 56.dp, tint = titleColor, onClick = it) }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(lineColor))
 }
 
+@Composable
+private fun List<Pair<String, Int>>.resolved(): List<Pair<String, String>> = map { (id, label) -> id to stringResource(label) }
+
 /** File type, dimensions, quality, and a TIFF's bit depth and compression. */
 @Composable
 private fun MainOptions(c: ExportChoice, ed: EditorState, full: ImageSize?, set: (ExportChoice) -> Unit) {
-    val formats = exportFormats.filter { (id, _) -> id != "dng" || ed.info.raw }
-    Field("File type", formats, c.format, Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { set(c.copy(format = it)) }
+    val original = stringResource(R.string.export_original)
+    val formats = exportFormats.filter { (id, _) -> id != "dng" || ed.info.raw }.map { (id, label) -> id to (label ?: original) }
+    Field(stringResource(R.string.export_file_type), formats, c.format, Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { set(c.copy(format = it)) }
     if (c.rendered) {
-        val sizes = exportDimensions.map { (id, label) -> id to (if (id == "full") full?.let { "$label (${it.width} × ${it.height})" } ?: label else label) }
-        Field("Dimensions", sizes, c.dimensions, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) { set(c.copy(dimensions = it)) }
+        val sizes = exportDimensions.resolved().map { (id, label) -> id to (if (id == "full") full?.let { "$label (${it.width} × ${it.height})" } ?: label else label) }
+        Field(stringResource(R.string.export_dimensions), sizes, c.dimensions, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) { set(c.copy(dimensions = it)) }
         if (c.border) {
-            Text("The dimensions are the photo's own; the border adds to them.", color = Color.White, fontFamily = Inter, fontSize = 12.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp))
+            Text(stringResource(R.string.export_the_dimensions_are_the_photos_own_the), color = Color.White, fontFamily = Inter, fontSize = 12.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp))
         }
         if (c.dimensions == "custom") {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Long side", color = labelColor, fontFamily = Inter, fontSize = 15.sp)
+                Text(stringResource(R.string.export_long_side), color = labelColor, fontFamily = Inter, fontSize = 15.sp)
                 NumberField(c.customEdge, Modifier.padding(start = 10.dp).width(110.dp), max = 65_000) { set(c.copy(customEdge = it.coerceAtLeast(1))) }
                 Text("px", color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
     if (c.lossy) {
-        Field("Quality", exportQualities, ((c.quality + 5) / 10 * 10).coerceIn(10, 100).toString(), Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+        Field(stringResource(R.string.export_quality), exportQualities, ((c.quality + 5) / 10 * 10).coerceIn(10, 100).toString(), Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
             set(c.copy(quality = it.toInt()))
         }
     }
     if (c.format == "tiff") {
-        Field("Bit depth", exportBitDepths, c.bitDepth.toString(), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) { set(c.copy(bitDepth = it.toInt())) }
-        Field("Compression", exportTiffCompressions, c.tiffCompression, Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) { set(c.copy(tiffCompression = it)) }
+        val none = stringResource(R.string.export_sharpen_none)
+        Field(stringResource(R.string.export_bit_depth), exportBitDepths.resolved(), c.bitDepth.toString(), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) { set(c.copy(bitDepth = it.toInt())) }
+        Field(stringResource(R.string.export_compression), exportTiffCompressions.map { (id, label) -> id to (label ?: none) }, c.tiffCompression, Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) { set(c.copy(tiffCompression = it)) }
     }
     if (c.format == "original") {
-        Text("The original file as it came in, without the edits.", color = labelColor, fontFamily = Inter, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        Text(stringResource(R.string.export_the_original_file_as_it_came_in), color = labelColor, fontFamily = Inter, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
     }
 }
 
 /** More options: metadata, file naming (with an example), output sharpening and colour space. */
 @Composable
 private fun MoreOptions(c: ExportChoice, ed: EditorState, set: (ExportChoice) -> Unit) {
-    OptionSwitch("Include metadata", c.includeMetadata) { set(c.copy(includeMetadata = it)) }
+    OptionSwitch(stringResource(R.string.export_include_metadata), c.includeMetadata) { set(c.copy(includeMetadata = it)) }
     if (c.includeMetadata) {
-        OptionSwitch("Camera and raw info", c.cameraInfo) { set(c.copy(cameraInfo = it)) }
-        OptionSwitch("Location info", c.locationInfo) { set(c.copy(locationInfo = it)) }
+        OptionSwitch(stringResource(R.string.export_camera_and_raw_info), c.cameraInfo) { set(c.copy(cameraInfo = it)) }
+        OptionSwitch(stringResource(R.string.export_location_info), c.locationInfo) { set(c.copy(locationInfo = it)) }
     }
-    Text("Copyright is always kept.", color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+    Text(stringResource(R.string.export_copyright_is_always_kept), color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
     Box(Modifier.padding(top = 4.dp, bottom = 8.dp).fillMaxWidth().height(1.dp).background(lineColor))
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Field("File naming", exportNamings, c.naming, Modifier.padding(top = 16.dp)) { set(c.copy(naming = it)) }
+        Field(stringResource(R.string.export_file_naming), exportNamings.resolved(), c.naming, Modifier.padding(top = 16.dp)) { set(c.copy(naming = it)) }
         if (c.naming == "custom") {
-            Text("Custom text", color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            Text(stringResource(R.string.export_custom_text), color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             TextBox(c.customName, Modifier.fillMaxWidth()) { set(c.copy(customName = it)) }
-            Text("Start number", color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            Text(stringResource(R.string.export_start_number), color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             NumberField(c.startNumber, Modifier.fillMaxWidth(), max = 999_999) { set(c.copy(startNumber = it)) }
         }
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Example", color = labelColor, fontFamily = Inter, fontSize = 15.sp)
+            Text(stringResource(R.string.export_example), color = labelColor, fontFamily = Inter, fontSize = 15.sp)
             Text(exampleName(c, ed.info.fileName, ed.info.captured ?: ed.info.imported), color = Color(0xFFB4B4B4), fontFamily = Inter, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
         }
     }
     Box(Modifier.padding(top = 12.dp, bottom = 8.dp).fillMaxWidth().height(1.dp).background(lineColor))
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Field("Output sharpening", exportSharpening, c.sharpen, Modifier.padding(top = 16.dp)) { set(c.copy(sharpen = it)) }
-        if (c.sharpen != "none") Field("Amount", exportSharpenAmounts, c.sharpenAmount, Modifier.padding(top = 16.dp)) { set(c.copy(sharpenAmount = it)) }
+        Field(stringResource(R.string.export_output_sharpening), exportSharpening.resolved(), c.sharpen, Modifier.padding(top = 16.dp)) { set(c.copy(sharpen = it)) }
+        if (c.sharpen != "none") Field(stringResource(R.string.export_amount), exportSharpenAmounts.resolved(), c.sharpenAmount, Modifier.padding(top = 16.dp)) { set(c.copy(sharpenAmount = it)) }
     }
     Box(Modifier.padding(top = 32.dp, bottom = 8.dp).fillMaxWidth().height(1.dp).background(lineColor))
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Field("Color space", exportColorSpaces, c.colorSpace, Modifier.padding(top = 16.dp)) { set(c.copy(colorSpace = it)) }
+        Field(stringResource(R.string.export_color_space), exportColorSpaces, c.colorSpace, Modifier.padding(top = 16.dp)) { set(c.copy(colorSpace = it)) }
     }
 }
 
@@ -603,7 +610,7 @@ private fun Field(label: String, options: List<Pair<String, String>>, selected: 
                 options.forEach { (id, text) ->
                     androidx.compose.material3.DropdownMenuItem(
                         text = { Text(text, fontFamily = Inter, fontSize = 15.sp, color = if (id == selected) Lc.selected else Lc.text) },
-                        trailingIcon = if (id == selected) ({ MdIcon(MdIcon.Check, "Selected", tint = Lc.selected, size = 20.dp) }) else null,
+                        trailingIcon = if (id == selected) ({ MdIcon(MdIcon.Check, stringResource(R.string.common_selected), tint = Lc.selected, size = 20.dp) }) else null,
                         onClick = {
                             open = false
                             onPick(id)
@@ -702,12 +709,12 @@ private fun WatermarkEditor(vm: AppViewModel, ed: EditorState, c: ExportChoice, 
             },
             contentAlignment = Alignment.Center,
         ) {
-            preview?.let { Image(it, "Preview: tap where the watermark goes", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+            preview?.let { Image(it, stringResource(R.string.export_preview_tap_where_the_watermark_goes), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
             if (busy && preview == null) CircularProgressIndicator(Modifier.size(32.dp), color = Lc.highlight, trackColor = Lc.divider)
         }
         // text or graphic, as tabs
         Row(Modifier.padding(top = 5.dp).fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-            listOf(false to "Text", true to "Graphic").forEach { (g, label) ->
+            listOf(false to stringResource(R.string.export_text), true to stringResource(R.string.export_graphic)).forEach { (g, label) ->
                 val on = wm.graphic == g
                 Column(Modifier.selectable(on, role = Role.Tab) { put(wm.copy(graphic = g)) }.padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(label, color = if (on) optionColor else labelColor, fontFamily = Inter, fontSize = 15.sp)
@@ -720,25 +727,26 @@ private fun WatermarkEditor(vm: AppViewModel, ed: EditorState, c: ExportChoice, 
         } else {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { runCatching { pick.launch(arrayOf("image/jpeg", "image/png")) } }, verticalAlignment = Alignment.CenterVertically) {
                 LcIcon(LcIcon.AddPhoto, null, tint = valueColor, size = 24.dp, modifier = Modifier.padding(10.dp))
-                Text(wm.image.substringAfterLast('/').ifEmpty { "Choose a graphic" }, color = valueColor, fontFamily = Inter, fontSize = 17.sp, maxLines = 1)
+                Text(wm.image.substringAfterLast('/').ifEmpty { stringResource(R.string.export_choose_a_graphic) }, color = valueColor, fontFamily = Inter, fontSize = 17.sp, maxLines = 1)
             }
         }
         // the reference's row of 48 dp buttons: bold and italic (text), turn, white and black (text)
         Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!wm.graphic) {
-                StyleButton("B", "Bold", wm.bold, FontWeight.Bold, null) { put(wm.copy(bold = !wm.bold)) }
-                StyleButton("I", "Italic", wm.italic, FontWeight.Normal, androidx.compose.ui.text.font.FontStyle.Italic) { put(wm.copy(italic = !wm.italic)) }
+                StyleButton("B", stringResource(R.string.export_bold), wm.bold, FontWeight.Bold, null) { put(wm.copy(bold = !wm.bold)) }
+                StyleButton("I", stringResource(R.string.export_italic), wm.italic, FontWeight.Normal, androidx.compose.ui.text.font.FontStyle.Italic) { put(wm.copy(italic = !wm.italic)) }
             }
+            val turn = stringResource(R.string.export_turn, wm.rotation)
             Box(
                 Modifier.padding(horizontal = 10.dp).size(48.dp).clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { put(wm.copy(rotation = (wm.rotation + 90) % 360)) }
-                    .semantics { contentDescription = "Turn (now ${wm.rotation}°)" },
+                    .semantics { contentDescription = turn },
                 contentAlignment = Alignment.Center,
             ) { LcIcon(LcIcon.RotateRight, null, tint = valueColor, size = 24.dp) }
             if (!wm.graphic) {
                 listOf(true to Color.White, false to Color.Black).forEach { (white, color) ->
                     val on = wm.white == white
                     Box(
-                        Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { put(wm.copy(white = white)) }.semantics { contentDescription = if (white) "White" else "Black" },
+                        Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { put(wm.copy(white = white)) }.describedAs(if (white) stringResource(R.string.export_white) else stringResource(R.string.export_black)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(Modifier.size(26.dp).clip(CircleShape).border(2.dp, if (on) Lc.selected else labelColor, CircleShape).padding(4.dp).clip(CircleShape).background(color))
@@ -746,11 +754,11 @@ private fun WatermarkEditor(vm: AppViewModel, ed: EditorState, c: ExportChoice, 
                 }
             }
         }
-        if (!wm.graphic) OptionSwitch("Drop shadow", wm.shadow) { put(wm.copy(shadow = it)) }
-        WatermarkSlider("Size", "watermark.size", 1.0, 100.0, 10.0, wm.size) { put(wm.copy(size = it)) }
-        WatermarkSlider("Opacity", "watermark.opacity", 0.0, 100.0, 100.0, wm.opacity) { put(wm.copy(opacity = it)) }
-        WatermarkSlider("X offset", "watermark.offsetX", 0.0, 100.0, 3.0, wm.offsetX) { put(wm.copy(offsetX = it)) }
-        WatermarkSlider("Y offset", "watermark.offsetY", 0.0, 100.0, 3.0, wm.offsetY) { put(wm.copy(offsetY = it)) }
+        if (!wm.graphic) OptionSwitch(stringResource(R.string.export_drop_shadow), wm.shadow) { put(wm.copy(shadow = it)) }
+        WatermarkSlider(stringResource(R.string.export_size), "watermark.size", 1.0, 100.0, 10.0, wm.size) { put(wm.copy(size = it)) }
+        WatermarkSlider(stringResource(R.string.export_opacity), "watermark.opacity", 0.0, 100.0, 100.0, wm.opacity) { put(wm.copy(opacity = it)) }
+        WatermarkSlider(stringResource(R.string.export_x_offset), "watermark.offsetX", 0.0, 100.0, 3.0, wm.offsetX) { put(wm.copy(offsetX = it)) }
+        WatermarkSlider(stringResource(R.string.export_y_offset), "watermark.offsetY", 0.0, 100.0, 3.0, wm.offsetY) { put(wm.copy(offsetY = it)) }
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -836,12 +844,13 @@ private fun BorderEditor(vm: AppViewModel, ed: EditorState, c: ExportChoice, set
             },
             contentAlignment = Alignment.Center,
         ) {
-            preview?.let { Image(it, "Preview", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+            preview?.let { Image(it, stringResource(R.string.export_preview), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
                 ?: CircularProgressIndicator(Modifier.size(32.dp), color = Lc.highlight, trackColor = Lc.divider)
         }
-        Text("Border size", color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
+        Text(stringResource(R.string.export_border_size), color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-            exportBorderRatios.forEach { (id, label) ->
+            exportBorderRatios.forEach { (id, ratio) ->
+                val label = ratio ?: if (id == "even") stringResource(R.string.export_even) else stringResource(R.string.export_original)
                 val on = c.borderRatio == id
                 Box(
                     Modifier.padding(horizontal = 4.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Lc.primaryBlue else fieldColor)
@@ -853,17 +862,17 @@ private fun BorderEditor(vm: AppViewModel, ed: EditorState, c: ExportChoice, set
         }
         Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp)) {
             DevelopSlider(
-                DevelopControl("watermark.border", "Thickness", "", "", 0.0, 25.0, 10.0, 1.0, 0u, c.borderThickness.toDouble(), SliderTrack.Plain),
+                DevelopControl("watermark.border", stringResource(R.string.export_thickness), "", "", 0.0, 25.0, 10.0, 1.0, 0u, c.borderThickness.toDouble(), SliderTrack.Plain),
                 onChange = { set(c.copy(borderThickness = it.roundToInt().coerceIn(0, 25))) },
                 onFinished = {},
                 onReset = { set(c.copy(borderThickness = 10)) },
             )
         }
-        Text("Color", color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
+        Text(stringResource(R.string.export_color), color = labelColor, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 32.dp), verticalAlignment = Alignment.CenterVertically) {
             // the picker first: on, a tap on the photo takes its colour
             Box(
-                Modifier.size(48.dp).selectable(picking, role = Role.Checkbox) { picking = !picking }.semantics { contentDescription = "Pick a colour from the photo" },
+                Modifier.size(48.dp).selectable(picking, role = Role.Checkbox) { picking = !picking }.describedAs(stringResource(R.string.export_pick_a_colour_from_the_photo)),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(32.dp).clip(CircleShape).background(if (picking) Lc.primaryBlue else fieldColor).border(2.dp, if (picking) Lc.primaryBlue else labelColor, CircleShape), contentAlignment = Alignment.Center) {
@@ -887,7 +896,7 @@ private fun BorderEditor(vm: AppViewModel, ed: EditorState, c: ExportChoice, set
 }
 
 /** The reference's export settings, a fixed four: a small JPG, a large one, the original file, or the page's own. */
-private val exportSettings = listOf("small" to "Small JPG", "large" to "Large JPG", "original" to "Original", "custom" to "Custom")
+private val exportSettings = listOf("small" to R.string.export_preset_small_jpg, "large" to R.string.export_preset_large_jpg, "original" to R.string.export_preset_original, "custom" to R.string.export_preset_custom)
 
 /** Which of the four [c] is: Small JPG (2048 px), Large JPG (full size), Original, or else Custom. */
 internal fun exportSettingsOf(c: ExportChoice): String = when {
@@ -908,13 +917,14 @@ private fun SettingsLine(c: ExportChoice, onChange: (ExportChoice) -> Unit) {
     // Custom stays picked once chosen, even while the fields still match one of the others
     var custom by remember { mutableStateOf(false) }
     val current = if (custom) "custom" else exportSettingsOf(c)
-    val name = exportSettings.first { it.first == current }.second
+    val name = stringResource(exportSettings.first { it.first == current }.second)
+    val description = stringResource(R.string.export_settings_description, name)
     Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Settings", color = titleColor, fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(stringResource(R.string.export_settings), color = titleColor, fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         Box(Modifier.padding(start = 8.dp)) {
             Row(
                 Modifier.height(48.dp).clip(RoundedCornerShape(4.dp)).clickable(role = Role.DropdownList) { open = true }.padding(horizontal = 8.dp)
-                    .semantics { contentDescription = "Export settings: $name" },
+                    .semantics { contentDescription = description },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(name, color = titleColor, fontFamily = Inter, fontSize = 17.sp, maxLines = 1)
@@ -923,7 +933,7 @@ private fun SettingsLine(c: ExportChoice, onChange: (ExportChoice) -> Unit) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Lc.bottomBar) {
                 exportSettings.forEach { (id, label) ->
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(label, fontFamily = Inter, fontSize = 15.sp, color = if (id == current) Lc.selected else Lc.text) },
+                        text = { Text(stringResource(label), fontFamily = Inter, fontSize = 15.sp, color = if (id == current) Lc.selected else Lc.text) },
                         onClick = {
                             open = false
                             custom = id == "custom"

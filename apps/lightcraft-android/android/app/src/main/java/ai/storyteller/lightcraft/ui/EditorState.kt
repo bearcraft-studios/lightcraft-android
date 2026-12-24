@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.CropFrame
 import ai.storyteller.lightcraft.core.DevelopControl
 import ai.storyteller.lightcraft.core.DevelopState
@@ -13,6 +14,7 @@ import ai.storyteller.lightcraft.core.SpotInfo
 import ai.storyteller.lightcraft.core.ToneCurveInfo
 import ai.storyteller.lightcraft.core.ViewGeometry
 import ai.storyteller.lightcraft.engine.DevicePhoto
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -31,33 +33,33 @@ class UiMessage(val text: String, val actionLabel: String? = null, val action: (
  * The editor's main tools along the bottom, the reference app's row. Labelled, a tool is as wide as
  * the reference's (its label and 17.5 dp, at least 53.5 dp), so they land on its bounds.
  */
-enum class MainTool(val label: String, val icon: Glyph, val labelledWidth: Float = 53.5f) {
-    ACTIONS("Actions", MdIcon.AutoFixHigh),
-    PRESETS("Presets", LcIcon.ToolPresets),
-    CROP("Crop", MdIcon.CropRotate),
-    EDIT("Edit", LcIcon.Sliders),
-    MASKING("Masking", LcIcon.ToolMasking, 55.9f),
-    REMOVE("Remove", LcIcon.ToolRemove, 55.4f),
+enum class MainTool(@StringRes val label: Int, val icon: Glyph, val labelledWidth: Float = 53.5f) {
+    ACTIONS(R.string.tool_actions, MdIcon.AutoFixHigh),
+    PRESETS(R.string.tool_presets, LcIcon.ToolPresets),
+    CROP(R.string.tool_crop, MdIcon.CropRotate),
+    EDIT(R.string.tool_edit, LcIcon.Sliders),
+    MASKING(R.string.tool_masking, LcIcon.ToolMasking, 55.9f),
+    REMOVE(R.string.tool_remove, LcIcon.ToolRemove, 55.4f),
 }
 
 /**
  * Actions' row, where Edit's sections go: one-tap edits. The reference's others (enhance, subject,
  * background) need AI models the phone doesn't have; rating is More › Info and rating, as there.
  */
-enum class QuickAction(val label: String, val icon: Glyph, val width: Float = 53.5f) {
-    AUTO("Auto", LcIcon.SectionAuto),
-    FIX_ANGLE("Fix angle", LcIcon.AngleGrid, 57.4f),
+enum class QuickAction(@StringRes val label: Int, val icon: Glyph, val width: Float = 53.5f) {
+    AUTO(R.string.action_auto, LcIcon.SectionAuto),
+    FIX_ANGLE(R.string.action_fix_angle, LcIcon.AngleGrid, 57.4f),
 }
 
 /** Edit's sections, the row above the tools when Edit is open. */
-enum class EditSection(val label: String, val icon: Glyph, val sections: List<String>) {
-    AUTO("Auto", LcIcon.SectionAuto, emptyList()),
-    LIGHT("Light", MdIcon.LightMode, listOf("light", "curve")),
-    COLOR("Color", MdIcon.Thermostat, listOf("color", "mixer", "bwMix", "grading")),
-    EFFECTS("Effects", LcIcon.SectionEffects, listOf("effects", "vignette", "grain")),
-    DETAIL("Detail", LcIcon.SectionDetail, listOf("detail")),
-    OPTICS("Optics", LcIcon.SectionOptics, listOf("optics")),
-    PROFILES("Profiles", MdIcon.AutoAwesomeMotion, listOf("profile")),
+enum class EditSection(@StringRes val label: Int, val icon: Glyph, val sections: List<String>) {
+    AUTO(R.string.section_auto, LcIcon.SectionAuto, emptyList()),
+    LIGHT(R.string.section_light, MdIcon.LightMode, listOf("light", "curve")),
+    COLOR(R.string.section_color, MdIcon.Thermostat, listOf("color", "mixer", "bwMix", "grading")),
+    EFFECTS(R.string.section_effects, LcIcon.SectionEffects, listOf("effects", "vignette", "grain")),
+    DETAIL(R.string.section_detail, LcIcon.SectionDetail, listOf("detail")),
+    OPTICS(R.string.section_optics, LcIcon.SectionOptics, listOf("optics")),
+    PROFILES(R.string.section_profiles, MdIcon.AutoAwesomeMotion, listOf("profile")),
 }
 
 /** A photo opened from the phone's gallery: which, and whether this visit added its copy to the library. */

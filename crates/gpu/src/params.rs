@@ -323,6 +323,33 @@ fn proraw_fields(p: &mut Block, aux: &mut Vec<f32>, fp: &FinishParams) {
     }
 }
 
+/// Append the tables of the port's tone model to `aux` (a rendered photo's range gain, then Clarity's wide
+/// surround); where each starts.
+fn push_tone_tables(aux: &mut Vec<f32>, fp: &FinishParams) -> (usize, usize) {
+    let range_off = aux.len();
+    if let Some(g) = &fp.range_gain {
+        aux.extend_from_slice(g.lut());
+    }
+    let surr_off = aux.len();
+    if let Some(g) = &fp.surround {
+        aux.extend_from_slice(&g.data);
+    }
+    (range_off, surr_off)
+}
+
+/// The parameters of the port's tone model, with the offsets [`push_tone_tables`] returned.
+fn put_tone_params(p: &mut Block, fp: &FinishParams, range_off: usize, surr_off: usize) {
+    p.f("CON", fp.con);
+    p.b("PER_CHANNEL", fp.per_channel);
+    p.b("RANGE", fp.range_gain.is_some());
+    p.u("RANGE_OFF", range_off as u32);
+    p.b("SURR", fp.surround.is_some());
+    p.u("SURR_OFF", surr_off as u32);
+    p.u("SURR_W", fp.surround.as_ref().map_or(0, |g| g.width) as u32);
+    p.u("SURR_H", fp.surround.as_ref().map_or(0, |g| g.height) as u32);
+    p.fs("WIDE", &lightcraft_pipeline::tone::wide().words());
+}
+
 /// The `finish` kernel's parameter block and auxiliary table (tone LUT | chroma curve | sRGB LUT | curve LUTs |
 /// mask terms | range gain | Clarity surround | light operator tables | ProRAW tone tables | LUT profile) for `fp` with `masks` (their local adjustments' terms). The crystal
 /// grain's tables go after `aux` in the kernel's buffer ([`crate::render`] copies them there).
@@ -379,14 +406,7 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
     for m in masks {
         aux.extend_from_slice(m);
     }
-    let range_off = aux.len();
-    if let Some(g) = &fp.range_gain {
-        aux.extend_from_slice(g.lut());
-    }
-    let surr_off = aux.len();
-    if let Some(g) = &fp.surround {
-        aux.extend_from_slice(&g.data);
-    }
+    let (range_off, surr_off) = push_tone_tables(&mut aux, fp);
     let light_off = aux.len();
     let light = fp.light.as_ref().map_or(&[][..], |l| &l.ops[..]);
     let light = &light[..light.len().min(2)];
@@ -461,15 +481,7 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
     p.f("EV", fp.ev);
     p.f("AIR", fp.air);
     p.f("AIR_PRE", fp.air_pre);
-    p.f("CON", fp.con);
-    p.b("PER_CHANNEL", fp.per_channel);
-    p.b("RANGE", fp.range_gain.is_some());
-    p.u("RANGE_OFF", range_off as u32);
-    p.b("SURR", fp.surround.is_some());
-    p.u("SURR_OFF", surr_off as u32);
-    p.u("SURR_W", fp.surround.as_ref().map_or(0, |g| g.width) as u32);
-    p.u("SURR_H", fp.surround.as_ref().map_or(0, |g| g.height) as u32);
-    p.fs("WIDE", &lightcraft_pipeline::tone::wide().words());
+    put_tone_params(&mut p, fp, range_off, surr_off);
     p.f("HL", fp.hl);
     p.f("SH", fp.sh);
     p.fs("HS_ADAPT", &fp.hs_adapt);

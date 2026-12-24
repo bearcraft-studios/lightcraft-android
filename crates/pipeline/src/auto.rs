@@ -134,7 +134,8 @@ pub fn auto_wb(src: &Rgb32f, info: &SourceInfo) -> (f64, f64) {
     craft_develop::auto::auto_wb_with(&craft_src, &wb_src, cb)
 }
 
-/// The mean colour of `src`'s mid-tones, the less colourful the more they count; `None` without any.
+/// The mean colour of a rendered photo's mid-tones, the less colourful the more they count; `None` without any.
+/// Pixels are weighed as they show and averaged on the scene scale, where its Temp and Tint act.
 fn grey_world(src: &Rgb32f) -> Option<[f64; 3]> {
     let img = lightcraft_raster::resample::fit(src, 256, 256, lightcraft_raster::resample::Filter::Box);
     let (mut acc, mut wsum) = ([0.0f64; 3], 0.0f64);
@@ -147,8 +148,9 @@ fn grey_world(src: &Rgb32f) -> Option<[f64; 3]> {
         let mn = c[0].min(c[1]).min(c[2]);
         let chroma = (mx - mn) / (mx + 1e-6);
         let w = (1.0 - chroma).powi(2) as f64 * (1.0 - ((y.log2() + 2.5) / 4.0).abs().min(1.0)) as f64;
+        let scene = crate::tone::JpegTone::expand(*c);
         for i in 0..3 {
-            acc[i] += c[i] as f64 * w;
+            acc[i] += scene[i] as f64 * w;
         }
         wsum += w;
     }
@@ -246,6 +248,21 @@ mod tests {
 
     fn raw() -> SourceInfo {
         SourceInfo { raw: true, as_shot_temp: 5200.0, ..Default::default() }
+    }
+
+    /// Picking a neutral point of a rendered photo (its Temp and Tint act on the scene scale) leaves that point
+    /// neutral.
+    #[test]
+    fn a_picked_point_of_a_rendered_photo_comes_out_neutral() {
+        let info = SourceInfo::default();
+        for cast in [[0.5f32, 0.4, 0.3], [0.7, 0.72, 0.85], [0.12, 0.17, 0.12]] {
+            let src = Rgb32f::filled(32, 32, cast);
+            let mut s = DevelopSettings::default();
+            (s.wb.mode, (s.wb.temp, s.wb.tint)) = (lightcraft_develop::WbMode::Custom, auto_wb(&src, &info));
+            let out = crate::render(&src, &info, &s, &crate::RenderRequest::fit(32, 32)).image.get(16, 16);
+            let spread = out[..3].iter().max().unwrap() - out[..3].iter().min().unwrap();
+            assert!(spread <= 3, "{cast:?} renders {out:?}");
+        }
     }
 
     #[test]

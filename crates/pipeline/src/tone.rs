@@ -158,11 +158,16 @@ impl JpegTone {
         Self::unit_scene(Self::TOP_Y) * Self::scale()
     }
 
+    /// The inverse of [`Self::expand`]: a scene-linear colour back to the rendered photo's display-linear one.
+    pub fn compress(c: [f32; 3]) -> [f32; 3] {
+        let w = wide();
+        w.from_wide(w.to_wide(c).map(Self::to_display))
+    }
+
     /// How much to scale the scene-linear `c` so the grey of its brightness renders as bright as `c` does: a
     /// rendered photo is toned channel by channel, so a colour and the grey of equal scene luminance differ.
     pub fn grey_gain(c: [f32; 3]) -> f32 {
-        let w = wide();
-        let shown = lightcraft_color::luminance_2020(w.from_wide(w.to_wide(c).map(Self::to_display)));
+        let shown = lightcraft_color::luminance_2020(Self::compress(c));
         let y = lightcraft_color::luminance_2020(c);
         if y > 1e-9 { Self::to_scene(shown) / y } else { 1.0 }
     }

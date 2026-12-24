@@ -102,6 +102,8 @@ pub(crate) fn sample_point_with(
 /// (exposure, tone) is applied.
 struct Display {
     wb: Option<[[f32; 3]; 3]>,
+    /// A rendered photo: its white balance acts on the scene scale (`JpegTone`).
+    rendered: bool,
     to_srgb: lightcraft_color::Mat3,
 }
 
@@ -109,13 +111,16 @@ impl Display {
     fn new(info: &SourceInfo, d: &DevelopSettings) -> Display {
         Display {
             wb: lightcraft_pipeline::local::wb_matrix_for(info, &d.effective()),
+            rendered: !info.raw,
             to_srgb: lightcraft_color::REC2020.to_space(&lightcraft_color::SRGB),
         }
     }
 
     /// Encoded sRGB, 0..1.
     fn encode(&self, c: [f32; 3]) -> [f32; 3] {
-        let c = self.wb.map_or(c, |m| m.map(|r| r[0] * c[0] + r[1] * c[1] + r[2] * c[2]));
+        use lightcraft_pipeline::tone::JpegTone;
+        let balance = |m: [[f32; 3]; 3], c: [f32; 3]| m.map(|r| r[0] * c[0] + r[1] * c[1] + r[2] * c[2]);
+        let c = self.wb.map_or(c, |m| if self.rendered { JpegTone::compress(balance(m, JpegTone::expand(c))) } else { balance(m, c) });
         self.to_srgb.apply_f32(c).map(|v| lightcraft_color::transfer::linear_to_srgb(v.clamp(0.0, 1.0)).clamp(0.0, 1.0))
     }
 }

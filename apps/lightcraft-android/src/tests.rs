@@ -7,6 +7,22 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
     d
 }
 
+/// An uncompressed 24-bit BMP written by hand; `w` a multiple of 4 (no row padding).
+fn write_bmp(path: &std::path::Path, w: u32, h: u32, rgb: impl Fn(u32, u32) -> [u8; 3]) {
+    let mut bmp = b"BM".to_vec();
+    for v in [54 + w * h * 3, 0, 54, 40, w, h, 1 | 24 << 16, 0, w * h * 3, 0, 0, 0, 0] {
+        bmp.extend(v.to_le_bytes());
+    }
+    // rows run from the bottom up, pixels blue-green-red
+    for y in (0..h).rev() {
+        for x in 0..w {
+            let [r, g, b] = rgb(x, y);
+            bmp.extend([b, g, r]);
+        }
+    }
+    std::fs::write(path, bmp).unwrap();
+}
+
 fn first_photo(s: &MobileSession) -> u64 {
     let photos = s.photos();
     assert!(!photos.is_empty(), "the demo library has photos");
@@ -484,13 +500,7 @@ fn red_eye_corrections_change_the_picture_and_come_back() {
     // a flat patch of red for the eye to sit on
     let dir = temp_dir("redeye");
     let file = dir.join("red.bmp");
-    // an uncompressed 200 × 100 24-bit BMP, written by hand: header, then blue-green-red pixels
-    let mut bmp = b"BM".to_vec();
-    for v in [54 + 60_000u32, 0, 54, 40, 200, 100, 1 | 24 << 16, 0, 60_000, 0, 0, 0, 0] {
-        bmp.extend(v.to_le_bytes());
-    }
-    bmp.extend([30u8, 30, 200].repeat(200 * 100));
-    std::fs::write(&file, bmp).unwrap();
+    write_bmp(&file, 200, 100, |_, _| [200, 30, 30]);
     let s = MobileSession::demo();
     s.execute("library.import".into(), json!({"paths": [file.to_str().unwrap()]}).to_string()).unwrap();
     let id = s.photos().iter().find(|p| p.file_name == "red.bmp").unwrap().id;
@@ -763,4 +773,96 @@ fn a_view_window_is_that_part_of_the_whole_frame() {
     let edge = s.render_view_window(id, w, h, w - 50, h - 40, 400, 400, false, None).unwrap().unwrap();
     assert_eq!((edge.width, edge.height), (50, 40));
     assert!(matches!(s.render_view_window(u64::MAX, w, h, 0, 0, 10, 10, false, None), Err(MobileError::NoPhoto(_))));
+}
+
+/// Answers every progress report with `go`.
+struct Listener {
+    go: bool,
+}
+
+impl MergeListener for Listener {
+    fn progress(&self, fraction: f32) -> bool {
+        assert!((0.0..=1.0).contains(&fraction), "{fraction}");
+        self.go
+    }
+}
+
+/// A scene of soft-edged random blocks for the merges to find their way in.
+fn scene(x: u32, y: u32) -> [u8; 3] {
+    let block = |x: u32, y: u32, size: u32| {
+        let n = (x / size).wrapping_mul(73_856_093) ^ (y / size).wrapping_mul(19_349_663) ^ size;
+        n.wrapping_mul(2_654_435_761) >> 24
+    };
+    let v = (block(x, y, 24) + block(x + 5, y + 9, 7)) / 2;
+    [v as u8, ((v + block(x, y, 40)) / 2) as u8, ((v + block(x + 11, y, 16)) / 2) as u8]
+}
+
+/// Import `shots` (each the scene moved by `dx`, `gain` times as bright) into a library on disk.
+fn merge_library(tag: &str, shots: &[(u32, f32)]) -> (std::path::PathBuf, Arc<MobileSession>, Vec<u64>) {
+    let dir = temp_dir(tag);
+    let paths: Vec<String> = shots
+        .iter()
+        .enumerate()
+        .map(|(i, &(dx, gain))| {
+            let file = dir.join(format!("shot{i}.bmp"));
+            write_bmp(&file, 480, 360, |x, y| scene(x + dx, y).map(|v| (f32::from(v) * gain).min(255.0) as u8));
+            file.to_string_lossy().into_owned()
+        })
+        .collect();
+    let s = MobileSession::open(dir.join("library").to_string_lossy().into_owned(), false).unwrap();
+    let ids = s.import(paths, true, false).unwrap().imported;
+    assert_eq!(ids.len(), shots.len());
+    (dir, s, ids)
+}
+
+fn merge(s: &MobileSession, command: &str, ids: &[u64], params: Value) -> Result<MergeResult, MobileError> {
+    s.merge(command.into(), ids.to_vec(), params.to_string(), Box::new(Listener { go: true }))
+}
+
+#[test]
+fn an_hdr_merge_previews_then_adds_a_photo_the_library_keeps() {
+    let (dir, s, ids) = merge_library("hdr", &[(0, 0.4), (0, 1.0), (0, 2.0)]);
+    let preview = merge(&s, "merge.hdr", &ids, json!({"preview": true, "deghost": "medium", "showOverlay": true})).unwrap();
+    let image = preview.preview.unwrap();
+    // (the engine renders a preview at 1024 px on the long edge)
+    assert_eq!((image.width, image.height, image.rgba.len()), (1024, 768, 1024 * 768 * 4));
+    assert_eq!((preview.id, s.photos().len()), (None, 3));
+
+    let cancelled = s.merge("merge.hdr".into(), ids.clone(), "{}".into(), Box::new(Listener { go: false }));
+    assert!(cancelled.unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(s.photos().len(), 3);
+    assert!(merge(&s, "photo.delete", &ids, json!({})).is_err(), "only merges");
+    assert!(merge(&s, "merge.hdrPanorama", &ids, json!({})).is_err(), "too few");
+
+    let merged = merge(&s, "merge.hdr", &ids, json!({"stack": false})).unwrap();
+    let id = merged.id.unwrap();
+    assert!(!merged.reused);
+    let photo = s.photo(id).unwrap();
+    assert_eq!((photo.width, photo.height, photo.raw), (480, 360, true));
+    assert!(photo.file_name.ends_with("-HDR.dng"), "{}", photo.file_name);
+    assert!(s.render_thumbnail(id, 128).is_ok());
+
+    drop(s);
+    let again = MobileSession::open(dir.join("library").to_string_lossy().into_owned(), false).unwrap();
+    assert_eq!(again.photos().len(), 4);
+    assert!(again.render_thumbnail(id, 256).is_ok());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_panorama_is_wider_than_its_photos() {
+    let (dir, s, ids) = merge_library("pano", &[(0, 1.0), (200, 1.0), (400, 1.0)]);
+    let merged = merge(&s, "merge.panorama", &ids, json!({"projection": "perspective", "autoCrop": true})).unwrap();
+    assert_eq!((merged.left_out, merged.reduced), (0, false));
+    let photo = s.photo(merged.id.unwrap()).unwrap();
+    assert!((800..960).contains(&photo.width) && (340..400).contains(&photo.height), "{}x{}", photo.width, photo.height);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn demo_photos_cannot_be_merged() {
+    let s = MobileSession::demo();
+    let ids: Vec<u64> = s.photos().iter().take(2).map(|p| p.id).collect();
+    let why = merge(&s, "merge.hdr", &ids, json!({})).unwrap_err().to_string();
+    assert!(why.contains("demo photo"), "{why}");
 }

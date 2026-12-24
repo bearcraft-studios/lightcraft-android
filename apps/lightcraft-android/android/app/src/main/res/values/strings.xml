@@ -746,6 +746,49 @@
     <string name="picker_select">Select</string>
     <string name="picker_untitled_preset">Untitled Preset</string>
 
+    <!-- photo merge -->
+    <string name="merge_align">Align photos</string>
+    <string name="merge_auto_crop">Auto crop</string>
+    <string name="merge_auto_settings">Auto settings</string>
+    <string name="merge_boundary_warp">Boundary warp</string>
+    <string name="merge_bracket">Exposures per position</string>
+    <string name="merge_bracket_auto">Auto</string>
+    <string name="merge_cancelling">Cancelling…</string>
+    <string name="merge_deghost">Deghost</string>
+    <string name="merge_deghost_high">High</string>
+    <string name="merge_deghost_low">Low</string>
+    <string name="merge_deghost_medium">Medium</string>
+    <string name="merge_deghost_none">None</string>
+    <string name="merge_deghost_overlay">Show deghosted areas in preview</string>
+    <string name="merge_done">Merged photo added</string>
+    <string name="merge_exists">This merge is already in your library</string>
+    <string name="merge_failed">Couldn\'t merge: %s</string>
+    <string name="merge_fill_edges">Fill edges</string>
+    <string name="merge_hdr">HDR</string>
+    <string name="merge_hdr_panorama">HDR Panorama</string>
+    <plurals name="merge_left_out">
+        <item quantity="one">%d photo didn\'t match and was left out</item>
+        <item quantity="other">%d photos didn\'t match and were left out</item>
+    </plurals>
+    <string name="merge_merge">Merge</string>
+    <string name="merge_merging">Merging… %d%%</string>
+    <string name="merge_open">Open</string>
+    <string name="merge_panorama">Panorama</string>
+    <string name="merge_photos">Merge photos</string>
+    <string name="merge_preview">Preview</string>
+    <string name="merge_previewing">Making a preview… %d%%</string>
+    <string name="merge_projection">Projection</string>
+    <string name="merge_projection_auto">Auto</string>
+    <string name="merge_projection_cylindrical">Cylindrical</string>
+    <string name="merge_projection_perspective">Perspective</string>
+    <string name="merge_projection_spherical">Spherical</string>
+    <string name="merge_reduced">Made smaller to fit this phone\'s memory</string>
+    <string name="merge_size">Largest size</string>
+    <string name="merge_size_full">Full</string>
+    <string name="merge_size_mp">%d MP</string>
+    <string name="merge_stack">Stack with originals</string>
+    <string name="merge_stay">Keep the app open until the merge finishes.</string>
+
     <!-- point color -->
     <string name="point_color">Point Color</string>
     <string name="point_color_delete">Delete sample</string>

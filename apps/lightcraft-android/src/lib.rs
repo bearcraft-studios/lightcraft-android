@@ -20,6 +20,7 @@ use lightcraft_color::transfer::linear_to_srgb;
 use lightcraft_color::{REC2020, SRGB, perceptual};
 use lightcraft_engine::catalog::{Flag, MediaKind, Photo, PhotoId};
 use lightcraft_engine::develop::{CONTROLS, ControlSpec, Section, Track, Treatment, WbMode, controls};
+use lightcraft_engine::merge;
 use lightcraft_engine::pipeline::{Rendered, StageCache};
 use lightcraft_engine::presets as engine_presets;
 use lightcraft_engine::{EngineError, LibrarySource, RenderJob, Session, catalog, export, memory};
@@ -199,6 +200,34 @@ pub struct SpotInfo {
     pub opacity: f64,
     /// Where it takes its pixels from, offset from the spot (none: found automatically).
     pub source: Option<Vec<f64>>,
+}
+
+/// Hears how far a Photo Merge is (0–1); answering false cancels it.
+#[uniffi::export(callback_interface)]
+pub trait MergeListener: Send + Sync {
+    fn progress(&self, fraction: f32) -> bool;
+}
+
+/// A rendered merge preview: display sRGB as in [`RenderedImage`].
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MergePreview {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// What a Photo Merge made.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MergeResult {
+    /// The merged photo, now in the library (none for a preview).
+    pub id: Option<u64>,
+    pub preview: Option<MergePreview>,
+    /// Photos a panorama left out: they couldn't be matched to the others.
+    pub left_out: u32,
+    /// The panorama is smaller than its photos allow, to fit the phone's memory.
+    pub reduced: bool,
+    /// The library already had this very merge: nothing was added.
+    pub reused: bool,
 }
 
 /// A Point Color sample.
@@ -553,6 +582,35 @@ impl MobileSession {
             serde_json::from_str(&params_json).map_err(|e| MobileError::Command(format!("`{command}`: parameters are not valid JSON: {e}")))?
         };
         Ok(self.run(&command, params)?.to_string())
+    }
+
+    /// Run `merge.hdr`, `merge.panorama` or `merge.hdrPanorama` on photos `ids`, in that order, with
+    /// the command's parameters (`preview: true` renders a small preview and adds nothing). Takes
+    /// long: call it off the command thread. The session is free while the photos are merged.
+    pub fn merge(&self, command: String, ids: Vec<u64>, params_json: String, listener: Box<dyn MergeListener>) -> Result<MergeResult, MobileError> {
+        if !["merge.hdr", "merge.panorama", "merge.hdrPanorama"].contains(&command.as_str()) {
+            return Err(MobileError::Command(format!("`{command}` is not a merge")));
+        }
+        let params: Value = serde_json::from_str(&params_json).map_err(|e| MobileError::Command(format!("`{command}`: {e}")))?;
+        let (kind, finish) = merge::parse(&command, &params)?;
+        let preview = params["preview"].as_bool().unwrap_or(false);
+        let ids: Vec<PhotoId> = ids.into_iter().map(PhotoId).collect();
+        let job = self.lock().plan_merge(kind, finish, &ids, preview)?;
+        let out = job.run(&|fraction, _| listener.progress(fraction)).map_err(MobileError::Command)?;
+        // the last chance to cancel: from here the photo is added
+        if !listener.progress(1.0) {
+            return Err(MobileError::Command("cancelled".into()));
+        }
+        let left_out = |info: &Value| info["omitted"].as_array().map_or(0, |a| u32::try_from(a.len()).unwrap_or(u32::MAX));
+        let reduced = |info: &Value| info["limit"] == "memory";
+        if preview {
+            let image =
+                out.preview.map(|p| MergePreview { width: p.width as u32, height: p.height as u32, rgba: p.data.into_iter().flatten().collect() });
+            return Ok(MergeResult { id: None, preview: image, left_out: left_out(&out.info), reduced: reduced(&out.info), reused: false });
+        }
+        // as a command, so the library saves it
+        let info = self.lock().execute_fn(&command, |s| s.finish_merge(&job, out))?;
+        Ok(MergeResult { id: info["id"].as_u64(), preview: None, left_out: left_out(&info), reduced: reduced(&info), reused: info["reused"] == true })
     }
 
     /// Every command, with whether it is available right now.

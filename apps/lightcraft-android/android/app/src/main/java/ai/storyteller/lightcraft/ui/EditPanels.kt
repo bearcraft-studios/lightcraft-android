@@ -358,7 +358,7 @@ private fun PanelList(vm: AppViewModel, ed: EditorState, rows: List<PanelRow>, t
 
 /** Choices drawn as pills in a row that scrolls (Mix's targeted adjustment: hue, saturation or luminance). */
 @Composable
-private fun Choices(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
+fun Choices(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
     LazyRow(Modifier.hiddenWhileDragging(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(options, key = { it.first }) { (id, label) -> PanelButton(label, active = id == selected) { onSelect(id) } }
     }

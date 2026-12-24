@@ -931,6 +931,10 @@ fun SelectMoreSheet(vm: AppViewModel, onDismiss: () -> Unit, onSheet: (String) -
         SheetDivider()
         SheetRow(LcIcon.Photos, stringResource(R.string.library_add_to), enabled = any) { onSheet("album") }
         if (inAlbum) SheetRow(LcIcon.Folder, stringResource(R.string.library_move_to), enabled = any) { onSheet("move") }
+        SheetRow(MdIcon.AutoAwesomeMotion, stringResource(R.string.merge_photos), enabled = vm.selected.size >= 2) {
+            onDismiss()
+            vm.merger.show()
+        }
         SheetDivider()
         SheetRow(MdIcon.Info, stringResource(R.string.library_edit_info), enabled = any) { onSheet("editInfo") }
         if (inAlbum) {

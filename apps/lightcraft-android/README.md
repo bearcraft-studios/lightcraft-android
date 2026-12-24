@@ -8,7 +8,8 @@ server and the web build, and like them it drives the engine through commands
 Status: alpha, like the rest of LightCraft. You can browse the library (views, albums, filters,
 sorting, search, a justified or square grid), import photos (JPEG, PNG, TIFF, WebP, DNG and the
 other raw formats LightCraft reads; not HEIC, which the engine can't decode yet), edit them with
-every develop slider, crop and straighten, paint masks, remove spots, correct red and pet eyes, apply presets and profiles
+every develop slider, crop and straighten, paint masks, remove spots, correct red and pet eyes, merge photos into an
+HDR or a panorama (the library's selection, under More), apply presets and profiles
 (previewed on the photo), rate and flag them (one at a time or a selection), undo and redo, compare
 against the original, and save or share JPEGs.
 

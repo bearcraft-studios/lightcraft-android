@@ -309,6 +309,7 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
             }
         }
     }
+    MergeUi(vm)
     val density = LocalDensity.current
     val placement = if (wide) popupPlacement(sheet, anchors, density) else null
     CompositionLocalProvider(LocalPopupPlacement provides placement) {

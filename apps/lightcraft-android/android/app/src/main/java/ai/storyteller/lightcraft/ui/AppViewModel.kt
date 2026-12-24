@@ -239,6 +239,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val spots = SpotEditor(this)
     val redEye = RedEyeEditor(this)
     val pointColor = PointColorEditor(this)
+    val merger = PhotoMerger(this)
     val renderer = ViewRenderer(this)
     val slides = SlideshowPlayer(this, prefs)
 
@@ -284,7 +285,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun refreshPhotos() {
+    internal suspend fun refreshPhotos() {
         val e = engine ?: return
         runCatching { e.command { photos() to libraryOverview() } }.onSuccess { (p, o) ->
             photos = p
@@ -456,7 +457,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     internal fun str(@StringRes id: Int, vararg args: Any?): String = getApplication<Application>().getString(id, *args)
 
-    private fun quantity(@PluralsRes id: Int, n: Int, vararg args: Any?): String = getApplication<Application>().resources.getQuantityString(id, n, n, *args)
+    internal fun quantity(@PluralsRes id: Int, n: Int, vararg args: Any?): String = getApplication<Application>().resources.getQuantityString(id, n, n, *args)
 
     internal fun importFiles(album: ULong? = null, duplicates: Boolean = false, stage: (Engine) -> List<File>) {
         viewModelScope.launch {

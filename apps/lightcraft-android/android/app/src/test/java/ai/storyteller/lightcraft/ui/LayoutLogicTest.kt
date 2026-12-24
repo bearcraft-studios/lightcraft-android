@@ -46,6 +46,14 @@ class LayoutLogicTest {
     }
 
     @Test
+    fun mergeTakesTheChosenPhotosInTheOrderTheyWereTaken() {
+        assertEquals(listOf(3uL, 2uL, 1uL), captureOrder(days, setOf(1uL, 2uL, 3uL)))
+        // the same moment: by name
+        val burst = listOf(photo(2, "2025-01-01T10:00:00"), photo(1, "2025-01-01T10:00:00"))
+        assertEquals(listOf(1uL, 2uL), captureOrder(burst, setOf(1uL, 2uL)))
+    }
+
+    @Test
     fun aDragOverAnEyeSpansItsCircle() {
         // a 400 × 200 photo turned a quarter: the view (100 × 200 on screen, from 50, 0) shows it upright
         val turned = ViewGeometry(listOf(0.0, -1.0, 1.0, 0.0, 0.0, 1.0), 400.0, 200.0)

@@ -238,6 +238,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val cropping = CropEditor(this)
     val spots = SpotEditor(this)
     val redEye = RedEyeEditor(this)
+    val pointColor = PointColorEditor(this)
     val renderer = ViewRenderer(this)
     val slides = SlideshowPlayer(this, prefs)
 
@@ -1222,8 +1223,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ed.maskingMode -> masking.cancelMasking()
             ed.section == EditSection.PROFILES && ed.tool == MainTool.EDIT -> cancelProfiles()
             ed.targeting != null -> ed.targeting = null
+            ed.picking != null -> ed.picking = null
             ed.sub != null -> ed.sub = null
-            ed.pickingWb -> ed.pickingWb = false
             else -> closeEditor()
         }
     }
@@ -1298,7 +1299,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ed = editor ?: return
         if (ed.section == EditSection.PROFILES || ed.tool == MainTool.CROP) return
         ed.sub = null
-        ed.pickingWb = false
+        ed.picking = null
         ed.targeting = null
         if (tool == MainTool.CROP) {
             ed.toolBeforeCrop = ed.tool
@@ -1524,7 +1525,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun selectSection(section: EditSection) {
         val ed = editor ?: return
         ed.sub = null
-        ed.pickingWb = false
+        ed.picking = null
         ed.targeting = null
         when (section) {
             EditSection.AUTO -> edit(after = { say(str(R.string.editor_auto_applied)) }) { it.execute("develop.auto", "{}") }
@@ -1782,6 +1783,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What the open tool shows of the photo (its masks, spots, eyes or crop), read again after an undo or redo. */
     internal fun refreshToolState() {
         if (editor?.sub == "curve") refreshCurve()
+        if (editor?.sub == "point") pointColor.refresh()
         when (editor?.tool) {
             MainTool.MASKING -> masking.refreshMasks()
             MainTool.REMOVE -> spots.refreshSpots()
@@ -1801,7 +1803,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** White balance from a neutral spot of the photo, at [x], [y] across and down it (0–1). */
     fun pickWhiteBalance(x: Float, y: Float) {
         val ed = editor ?: return
-        ed.pickingWb = false
+        ed.picking = null
         edit { s ->
             val (px, py) = s.viewGeometry(ed.photoId)?.let { g -> Affine.of(g.toPhoto)?.apply(x.toDouble(), y.toDouble()) } ?: (x.toDouble() to y.toDouble())
             s.execute("develop.wbPick", JSONObject().put("x", px).put("y", py).toString())

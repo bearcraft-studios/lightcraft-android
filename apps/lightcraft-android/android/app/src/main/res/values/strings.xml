@@ -746,6 +746,21 @@
     <string name="picker_select">Select</string>
     <string name="picker_untitled_preset">Untitled Preset</string>
 
+    <!-- point color -->
+    <string name="point_color">Point Color</string>
+    <string name="point_color_delete">Delete sample</string>
+    <string name="point_color_hint">Pick up to 8 colors from the photo, then shift each one.</string>
+    <string name="point_color_hue">Hue</string>
+    <string name="point_color_hue_range">Hue Range</string>
+    <string name="point_color_luminance">Luminance</string>
+    <string name="point_color_luminance_range">Luminance Range</string>
+    <string name="point_color_pick">Pick a color from the photo</string>
+    <string name="point_color_range">Range</string>
+    <string name="point_color_sample">Sample %d</string>
+    <string name="point_color_saturation">Saturation</string>
+    <string name="point_color_saturation_range">Saturation Range</string>
+    <string name="point_color_variance">Variance</string>
+
     <!-- presets -->
     <string name="presets_create_preset">Create Preset</string>
     <string name="presets_delete_preset">Delete Preset</string>

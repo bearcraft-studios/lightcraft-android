@@ -181,7 +181,7 @@ fun SectionSheet(vm: AppViewModel, ed: EditorState, section: EditSection, modifi
         when (section) {
             EditSection.LIGHT -> if (ed.sub == "curve") CurvePanel(vm, ed) else LightPanel(vm, ed)
             EditSection.COLOR -> when (ed.sub) {
-                "mix" -> MixPanel(vm, ed)
+                "mix", "point" -> MixerPanels(vm, ed)
                 "grading" -> GradingPanel(vm, ed)
                 else -> ColorPanel(vm, ed)
             }
@@ -280,7 +280,7 @@ private val mixRing = listOf(0xFFF4DB01, 0xFF9CC43A, 0xFF51AC8B, 0xFF3F7FB5, 0xF
  * reference's own two styles).
  */
 @Composable
-private fun DoneButton(faint: Boolean = false, onClick: () -> Unit) {
+fun DoneButton(faint: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier
             .size(88.dp, 36.dp)
@@ -546,7 +546,10 @@ private fun ColorPanel(vm: AppViewModel, ed: EditorState) {
                 Spacer(Modifier.weight(1f))
                 LcButton(if (sideways) null else stringResource(R.string.edit_grading), LcIcon.Grading, description = stringResource(R.string.edit_grading)) { ed.sub = "grading" }
                 Spacer(Modifier.width(10.dp))
-                LcButton(if (sideways) null else stringResource(R.string.edit_mix), null, description = stringResource(R.string.edit_mix), iconContent = { HueRing(17.dp) }) { ed.sub = "mix" }
+                LcButton(if (sideways) null else stringResource(R.string.edit_mix), null, description = stringResource(R.string.edit_mix), iconContent = { HueRing(17.dp) }) {
+                    ed.picking = null
+                    ed.sub = "mix"
+                }
             }
         }
         item(key = "wb") { WhiteBalanceRow(vm, ed, sideways) }
@@ -584,11 +587,11 @@ private fun WhiteBalanceRow(vm: AppViewModel, ed: EditorState, short: Boolean) {
                 .padding(end = 16.dp)
                 .size(48.dp)
                 .clip(CircleShape)
-                .toggleable(ed.pickingWb, role = Role.Switch) { ed.pickingWb = it }
+                .toggleable(ed.picking == "wb", role = Role.Switch) { ed.picking = if (it) "wb" else null }
                 .describedAs(stringResource(R.string.edit_white_balance_selector)),
             contentAlignment = Alignment.Center,
         ) {
-            MdIcon(MdIcon.Colorize, null, tint = if (ed.pickingWb) Lc.selected else Lc.panelTextSoft, size = 22.dp)
+            MdIcon(MdIcon.Colorize, null, tint = if (ed.picking == "wb") Lc.selected else Lc.panelTextSoft, size = 22.dp)
         }
     }
 }
@@ -627,6 +630,22 @@ private class OverAnchor(private val dx: Int) : PopupPositionProvider {
 }
 
 // ------------------------------------------------------------------ Mix
+
+/** The colour mixer and, but in black and white, Point Color beside it, a tab each. */
+@Composable
+private fun MixerPanels(vm: AppViewModel, ed: EditorState) {
+    val bw = ed.state?.blackAndWhite == true
+    val point = ed.sub == "point" && !bw
+    if (!bw) {
+        Tabs(listOf("mix" to stringResource(R.string.edit_mix), "point" to stringResource(R.string.point_color)), if (point) "point" else "mix", bottomPadding = 0.dp) {
+            vm.setTargeting(null)
+            ed.picking = null
+            ed.sub = it
+            if (it == "point") vm.pointColor.refresh()
+        }
+    }
+    if (point) PointColorPanel(vm, ed) else MixPanel(vm, ed)
+}
 
 /**
  * Color › Mix, as the reference's: its name (upright), targeted adjustment and Done; the eight

@@ -437,7 +437,7 @@ private fun sheetCap(ed: EditorState): Dp = when {
     ed.tool == MainTool.CROP -> 232.dp
     ed.tool == MainTool.PRESETS -> 306.dp
     ed.tool == MainTool.EDIT && ed.sub == "grading" -> 435.dp
-    ed.tool == MainTool.EDIT && (ed.sub == "curve" || ed.sub == "mix") -> 300.dp
+    ed.tool == MainTool.EDIT && (ed.sub == "curve" || ed.sub == "mix" || ed.sub == "point") -> 300.dp
     ed.tool == MainTool.EDIT && (ed.section == EditSection.EFFECTS || ed.section == EditSection.DETAIL) -> 229.dp
     else -> SheetPeek
 }
@@ -501,7 +501,7 @@ private fun BottomArea(vm: AppViewModel, ed: EditorState, onRows: (Int) -> Unit)
         }
     }
     val open = ed.tool != null
-    val aside = ed.tool == MainTool.EDIT && (ed.sub == "curve" || ed.sub == "mix" || ed.sub == "grading")
+    val aside = ed.tool == MainTool.EDIT && (ed.sub == "curve" || ed.sub == "mix" || ed.sub == "point" || ed.sub == "grading")
     Column(Modifier.fillMaxWidth().onSizeChanged { onRows(it.height) }.background(if (open && !aside) Lc.toolRows else if (aside) Lc.panel else Color.Transparent)) {
         if (!aside) {
             // as the reference's: a dark line along the rows' top, 2 dp over the first row
@@ -1373,8 +1373,10 @@ private fun PhotoView(vm: AppViewModel, ed: EditorState, modifier: Modifier, sid
                     }
                     if (lifted) {
                         val image = ed.image
-                        if (ed.pickingWb) {
-                            if (image != null) photoPoint(down.position, size, image.width, image.height, zoomAnim.value, panAnim.value)?.let { vm.pickWhiteBalance(it.x, it.y) }
+                        val picking = ed.picking
+                        if (picking != null) {
+                            val at = image?.let { photoPoint(down.position, size, it.width, it.height, zoomAnim.value, panAnim.value) }
+                            if (at != null) if (picking == "point") vm.pointColor.pick(at.x, at.y) else vm.pickWhiteBalance(at.x, at.y)
                             return@awaitEachGesture
                         }
                         // a tap with no second soon after: the photo alone on the screen, or everything back

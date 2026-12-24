@@ -9,6 +9,7 @@ import ai.storyteller.lightcraft.core.ImageHistogram
 import ai.storyteller.lightcraft.core.MaskInfo
 import ai.storyteller.lightcraft.core.MobileSession
 import ai.storyteller.lightcraft.core.PhotoInfo
+import ai.storyteller.lightcraft.core.PointColorInfo
 import ai.storyteller.lightcraft.core.PresetInfo
 import ai.storyteller.lightcraft.core.RedEyeInfo
 import ai.storyteller.lightcraft.core.SpotInfo
@@ -86,7 +87,7 @@ class EditorState(val photoId: ULong, info: PhotoInfo, val device: DeviceOrigin?
     /** Profiles is a mode with Cancel and Apply: the profile it started from, to go back to. */
     var profileFrom by mutableStateOf<String?>(null)
 
-    /** A panel's sub-panel: `curve` (Light), `mix` and `grading` (Color). */
+    /** A panel's sub-panel: `curve` (Light), `mix`, `point` and `grading` (Color). */
     var sub by mutableStateOf<String?>(null)
     var detailTab by mutableStateOf("sharpening")
 
@@ -96,8 +97,12 @@ class EditorState(val photoId: ULong, info: PhotoInfo, val device: DeviceOrigin?
     var liveCurve by mutableStateOf<List<Pair<Double, Double>>?>(null)
     var effectsTab by mutableStateOf("effects")
 
-    /** The white balance selector is armed: the next tap on the photo picks a neutral spot. */
-    var pickingWb by mutableStateOf(false)
+    /** The eyedropper is armed: the next tap on the photo picks a neutral spot (`wb`) or a Point Color sample (`point`). */
+    var picking by mutableStateOf<String?>(null)
+
+    /** Color › Point Color: the samples and the one picked. */
+    var pointColors by mutableStateOf<List<PointColorInfo>>(emptyList())
+    var selectedPointColor by mutableStateOf<Int?>(null)
 
     /** Targeted adjustment is on: a vertical drag on the photo moves `curve` (Light › Curve) or the mixer's `hue`, `sat` or `lum` (Color › Mix) there. */
     var targeting by mutableStateOf<String?>(null)

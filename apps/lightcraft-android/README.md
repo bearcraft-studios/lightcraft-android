@@ -112,7 +112,8 @@ rebuilds only what changed. Gradle finds `cargo` in `~/.cargo/bin` (or `$CARGO`)
   Red Eye (`ui/RedEyeTool.kt`).
   An open section's panel sizes itself to its content, up to about two and a half sliders; pull its
   list up to see more. Light's curve is drawn over the photo (`ui/CurveTool.kt`) and Color's grading
-  is a wheel (`ui/GradingWheel.kt`). Crop and Profiles are modes with cancel and apply; Crop's,
+  is a wheel (`ui/GradingWheel.kt`). Beside the colour mixer,
+  Point Color shifts colours picked from the photo (`ui/PointColorPanel.kt`). Crop and Profiles are modes with cancel and apply; Crop's,
   Remove's and Masking's handles are on the photo (`ui/CropTool.kt`, `ui/RemoveTool.kt`,
   `ui/MaskTool.kt`; `MobileSession.crop_frame` and `view_geometry` map the screen to the photo).
   Save and share open the export sheet (`ui/ExportSheet.kt`: file type, size, quality, metadata).

@@ -550,6 +550,51 @@ fn red_eye_corrections_change_the_picture_and_come_back() {
 }
 
 #[test]
+fn point_color_samples_shift_the_picture_and_come_back() {
+    let s = MobileSession::demo();
+    let id = first_photo(&s);
+    s.open_photo(id).unwrap();
+    let render = || s.render_view(id, 128, 128, false, false, None).unwrap().rgba;
+    let run = |command: &str, params: Value| s.execute(command.into(), params.to_string()).unwrap();
+    let plain = render();
+    assert!(s.point_colors(id).is_empty());
+
+    let picked = run("pointColor.pick", json!({"x": 0.5, "y": 0.5}));
+    assert!(picked.contains("\"index\":0"), "{picked}");
+    let samples = s.point_colors(id);
+    assert_eq!(samples.len(), 1);
+    let ids: Vec<&str> = samples[0].controls.iter().map(|c| c.id.strip_prefix("pointColor.0.").unwrap()).collect();
+    assert_eq!(ids, ["hueShift", "satShift", "lumShift", "variance", "range", "hueRange", "satRange", "lumRange"]);
+    assert!(samples[0].rgb > 0 && samples[0].rgb <= 0xff_ffff);
+    assert_eq!(render(), plain, "a new sample shifts nothing");
+
+    for field in ["hueShift", "satShift", "lumShift"] {
+        // a slider drag, as the app sends it
+        s.begin_adjustment(field.into()).unwrap();
+        s.set_control(format!("pointColor.0.{field}"), 40.0).unwrap();
+        s.set_control(format!("pointColor.0.{field}"), 90.0).unwrap();
+        s.end_adjustment().unwrap();
+        assert_ne!(render(), plain, "{field}");
+        s.undo().unwrap();
+        assert_eq!(render(), plain, "{field}");
+    }
+
+    s.set_control("pointColor.0.lumShift".into(), -80.0).unwrap();
+    let shifted = render();
+    s.set_control("pointColor.0.range".into(), 100.0).unwrap();
+    assert_ne!(render(), shifted, "a wider range takes in more of the picture");
+    s.undo().unwrap();
+
+    run("pointColor.delete", json!({"index": 0}));
+    assert!(s.point_colors(id).is_empty());
+    assert_eq!(render(), plain);
+    s.undo().unwrap();
+    assert_eq!(s.point_colors(id).len(), 1);
+    assert_eq!(render(), shifted);
+    assert!(s.point_colors(u64::MAX).is_empty());
+}
+
+#[test]
 fn masks_list_their_shape_and_adjustments() {
     let s = MobileSession::demo();
     let id = first_photo(&s);

@@ -16,6 +16,8 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use lightcraft_color::transfer::linear_to_srgb;
+use lightcraft_color::{REC2020, SRGB, perceptual};
 use lightcraft_engine::catalog::{Flag, MediaKind, Photo, PhotoId};
 use lightcraft_engine::develop::{CONTROLS, ControlSpec, Section, Track, Treatment, WbMode, controls};
 use lightcraft_engine::pipeline::{Rendered, StageCache};
@@ -197,6 +199,15 @@ pub struct SpotInfo {
     pub opacity: f64,
     /// Where it takes its pixels from, offset from the spot (none: found automatically).
     pub source: Option<Vec<f64>>,
+}
+
+/// A Point Color sample.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PointColorInfo {
+    /// The colour sampled, as `0xRRGGBB` (sRGB), for its swatch.
+    pub rgb: u32,
+    /// Its sliders, ids `pointColor.<index>.<field>`.
+    pub controls: Vec<DevelopControl>,
 }
 
 /// A red eye or pet eye correction.
@@ -1197,6 +1208,28 @@ impl MobileSession {
             .collect()
     }
 
+    /// The Point Color samples of photo `id`, in the order the commands index them.
+    pub fn point_colors(&self, id: u64) -> Vec<PointColorInfo> {
+        let s = self.lock();
+        let Some(p) = s.catalog.photo(PhotoId(id)) else { return Vec::new() };
+        p.develop
+            .point_colors
+            .iter()
+            .enumerate()
+            .map(|(i, sample)| PointColorInfo {
+                rgb: swatch(sample.lum, sample.chroma, sample.hue),
+                controls: controls::INDEXED
+                    .iter()
+                    .filter_map(|c| {
+                        let id = format!("pointColor.{i}.{}", c.id.strip_prefix("pointColor.")?);
+                        let value = controls::get(&p.develop, &id)?;
+                        Some(DevelopControl { id, ..develop_control(c, value) })
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
     /// The red eye and pet eye corrections of photo `id`, in the order the commands index them.
     pub fn red_eyes(&self, id: u64) -> Vec<RedEyeInfo> {
         let s = self.lock();
@@ -1365,6 +1398,13 @@ fn kelvin_to_relative(k: f64) -> f64 {
 
 fn relative_to_kelvin(r: f64) -> f64 {
     1e6 / (1e6 / 6500.0 - r.clamp(-100.0, 100.0) * 0.8)
+}
+
+/// An OkLCh colour (hue in degrees) as `0xRRGGBB` in sRGB, clipped to it.
+fn swatch(lum: f64, chroma: f64, hue: f64) -> u32 {
+    let lab = perceptual::lch_to_lab([lum as f32, chroma as f32, (hue as f32).to_radians()]);
+    let linear = REC2020.to_space(&SRGB).apply_f32(perceptual::oklab_to_2020(lab));
+    linear.iter().fold(0, |rgb, &v| rgb << 8 | (linear_to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u32)
 }
 
 fn develop_control(c: &ControlSpec, value: f64) -> DevelopControl {

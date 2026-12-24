@@ -860,7 +860,7 @@ private fun WheelCarousel(vm: AppViewModel, ed: EditorState, range: String, onRa
     LaunchedEffect(index) { at.animateTo(index.toFloat(), tween(300, easing = AccelerateDecelerate)) }
     val sideways = LocalSheetLimit.current == null
     // the neighbours peek in only as far as the panel's edges (sideways they'd run over the photo's side)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 9.dp).height(230.dp).clipToBounds()) {
+    Box(Modifier.fillMaxWidth().padding(top = 9.dp).height(230.dp).clipToBounds()) {
         // the reference's pages: 298.6 dp apart upright, closer in the narrow panel sideways (a neighbour still peeks in)
         val spacing = if (sideways) 226.6.dp else 298.6.dp
         ids.forEachIndexed { i, id ->

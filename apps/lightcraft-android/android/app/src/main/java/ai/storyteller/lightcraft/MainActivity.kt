@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
             takePhoto.launch(FileProvider.getUriForFile(this, "$packageName.files", file))
         } catch (e: ActivityNotFoundException) {
             shot = null
-            vm.tell("There's no camera app to take a photo with.")
+            vm.tell(getString(R.string.library_no_camera_app))
         }
     }
 

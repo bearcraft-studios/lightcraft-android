@@ -4,8 +4,10 @@ import ai.storyteller.lightcraft.core.CropFrame
 import ai.storyteller.lightcraft.core.DevelopControl
 import ai.storyteller.lightcraft.core.PhotoFlag
 import ai.storyteller.lightcraft.core.SliderTrack
+import ai.storyteller.lightcraft.core.ViewGeometry
 import ai.storyteller.lightcraft.core.PhotoInfo
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -14,6 +16,11 @@ import org.junit.Test
 
 /** The screens' pure helpers: the grid's days and the white balance selector's point on the photo. */
 class LayoutLogicTest {
+    // the English fallbacks the screens pass in from their string resources
+    private fun segments(photos: List<PhotoInfo>, sortKey: String, unit: String) = segments(photos, sortKey, unit, "Unknown date")
+
+    private fun aspectName(frame: CropFrame) = aspectName(frame, "Original", "Custom")
+
     private fun photo(id: Int, captured: String?, aspect: Double = 1.5) = PhotoInfo(
         id.toULong(), "IMG_$id.jpg", "JPEG", false, 4000u, 3000u, captured, 0u, PhotoFlag.UNFLAGGED, false, 0u, "", "", "", aspect, "2026-10-01T10:00:00", null,
     )
@@ -36,6 +43,27 @@ class LayoutLogicTest {
         assertEquals(4, segments(days, "captureDate", "hour").size)
         // every photo here was imported at the same hour
         assertEquals(1, segments(days, "importDate", "day").size)
+    }
+
+    @Test
+    fun mergeTakesTheChosenPhotosInTheOrderTheyWereTaken() {
+        assertEquals(listOf(3uL, 2uL, 1uL), captureOrder(days, setOf(1uL, 2uL, 3uL)))
+        // the same moment: by name
+        val burst = listOf(photo(2, "2025-01-01T10:00:00"), photo(1, "2025-01-01T10:00:00"))
+        assertEquals(listOf(1uL, 2uL), captureOrder(burst, setOf(1uL, 2uL)))
+    }
+
+    @Test
+    fun aDragOverAnEyeSpansItsCircle() {
+        // a 400 × 200 photo turned a quarter: the view (100 × 200 on screen, from 50, 0) shows it upright
+        val turned = ViewGeometry(listOf(0.0, -1.0, 1.0, 0.0, 0.0, 1.0), 400.0, 200.0)
+        val map = ViewMap(turned, Rect(50f, 0f, 150f, 200f))
+        val eye = draggedEye(map, Offset(65f, 40f), Offset(85f, 40f))
+        // down the screen is across the photo, across the screen is up it
+        assertEquals(0.2, eye.x, 1e-6)
+        assertEquals(0.75, eye.y, 1e-6)
+        // 10 screen pixels are 20 of the photo's 400
+        assertEquals(0.05, eye.radius, 1e-6)
     }
 
     @Test

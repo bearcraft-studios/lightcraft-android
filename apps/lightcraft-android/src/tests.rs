@@ -7,6 +7,22 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
     d
 }
 
+/// An uncompressed 24-bit BMP written by hand; `w` a multiple of 4 (no row padding).
+fn write_bmp(path: &std::path::Path, w: u32, h: u32, rgb: impl Fn(u32, u32) -> [u8; 3]) {
+    let mut bmp = b"BM".to_vec();
+    for v in [54 + w * h * 3, 0, 54, 40, w, h, 1 | 24 << 16, 0, w * h * 3, 0, 0, 0, 0] {
+        bmp.extend(v.to_le_bytes());
+    }
+    // rows run from the bottom up, pixels blue-green-red
+    for y in (0..h).rev() {
+        for x in 0..w {
+            let [r, g, b] = rgb(x, y);
+            bmp.extend([b, g, r]);
+        }
+    }
+    std::fs::write(path, bmp).unwrap();
+}
+
 fn first_photo(s: &MobileSession) -> u64 {
     let photos = s.photos();
     assert!(!photos.is_empty(), "the demo library has photos");
@@ -480,6 +496,115 @@ fn remove_spots_and_the_view_geometry() {
 }
 
 #[test]
+fn red_eye_corrections_change_the_picture_and_come_back() {
+    // a flat patch of red for the eye to sit on
+    let dir = temp_dir("redeye");
+    let file = dir.join("red.bmp");
+    write_bmp(&file, 200, 100, |_, _| [200, 30, 30]);
+    let s = MobileSession::demo();
+    s.execute("library.import".into(), json!({"paths": [file.to_str().unwrap()]}).to_string()).unwrap();
+    let id = s.photos().iter().find(|p| p.file_name == "red.bmp").unwrap().id;
+    s.open_photo(id).unwrap();
+    let render = || s.render_view(id, 200, 100, false, false, None).unwrap().rgba;
+    let run = |command: &str, params: Value| s.execute(command.into(), params.to_string()).unwrap();
+    let plain = render();
+
+    let added = run("redeye.add", json!({"center": [0.5, 0.5], "rx": 0.1, "ry": 0.1, "pet": false}));
+    assert!(added.contains("\"index\":0"), "{added}");
+    let corrected = render();
+    assert_ne!(corrected, plain);
+    let eyes = s.red_eyes(id);
+    assert_eq!(eyes.len(), 1);
+    assert_eq!((eyes[0].x, eyes[0].y, eyes[0].rx, eyes[0].pet), (0.5, 0.5, 0.1, false));
+    assert_eq!((eyes[0].pupil_size, eyes[0].darken), (50.0, 50.0));
+
+    // a slider drag, as the app sends it
+    s.begin_adjustment("Darken".into()).unwrap();
+    s.set_control("redEye.0.darken".into(), 80.0).unwrap();
+    s.set_control("redEye.0.darken".into(), 100.0).unwrap();
+    s.end_adjustment().unwrap();
+    assert_eq!(s.red_eyes(id)[0].darken, 100.0);
+    assert_ne!(render(), corrected);
+    s.undo().unwrap();
+    assert_eq!(s.red_eyes(id)[0].darken, 50.0);
+    assert_eq!(render(), corrected);
+
+    s.set_control("redEye.0.pupilSize".into(), 0.0).unwrap();
+    assert_ne!(render(), corrected);
+    s.undo().unwrap();
+
+    run("redeye.delete", json!({"index": 0}));
+    assert!(s.red_eyes(id).is_empty());
+    assert_eq!(render(), plain);
+    s.undo().unwrap();
+    assert_eq!(render(), corrected);
+    s.undo().unwrap();
+    assert!(s.red_eyes(id).is_empty());
+    assert_eq!(render(), plain);
+
+    // a pet eye replaces the pupil, and can have a catchlight
+    run("redeye.add", json!({"center": [0.5, 0.5], "rx": 0.1, "ry": 0.1, "pet": true}));
+    let pet = render();
+    assert_ne!(pet, plain);
+    run("redeye.catchlight", json!({"index": 0, "on": true}));
+    assert!(s.red_eyes(id)[0].pet && s.red_eyes(id)[0].catchlight);
+    assert_ne!(render(), pet);
+    s.undo().unwrap();
+    assert_eq!(render(), pet);
+
+    // the tool's reset
+    run("develop.merge", json!({"settings": {"red_eye": []}, "label": "Reset Red Eye"}));
+    assert_eq!(render(), plain);
+    assert!(s.red_eyes(u64::MAX).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn point_color_samples_shift_the_picture_and_come_back() {
+    let s = MobileSession::demo();
+    let id = first_photo(&s);
+    s.open_photo(id).unwrap();
+    let render = || s.render_view(id, 128, 128, false, false, None).unwrap().rgba;
+    let run = |command: &str, params: Value| s.execute(command.into(), params.to_string()).unwrap();
+    let plain = render();
+    assert!(s.point_colors(id).is_empty());
+
+    let picked = run("pointColor.pick", json!({"x": 0.5, "y": 0.5}));
+    assert!(picked.contains("\"index\":0"), "{picked}");
+    let samples = s.point_colors(id);
+    assert_eq!(samples.len(), 1);
+    let ids: Vec<&str> = samples[0].controls.iter().map(|c| c.id.strip_prefix("pointColor.0.").unwrap()).collect();
+    assert_eq!(ids, ["hueShift", "satShift", "lumShift", "variance", "range", "hueRange", "satRange", "lumRange"]);
+    assert!(samples[0].rgb > 0 && samples[0].rgb <= 0xff_ffff);
+    assert_eq!(render(), plain, "a new sample shifts nothing");
+
+    for field in ["hueShift", "satShift", "lumShift"] {
+        // a slider drag, as the app sends it
+        s.begin_adjustment(field.into()).unwrap();
+        s.set_control(format!("pointColor.0.{field}"), 40.0).unwrap();
+        s.set_control(format!("pointColor.0.{field}"), 90.0).unwrap();
+        s.end_adjustment().unwrap();
+        assert_ne!(render(), plain, "{field}");
+        s.undo().unwrap();
+        assert_eq!(render(), plain, "{field}");
+    }
+
+    s.set_control("pointColor.0.lumShift".into(), -80.0).unwrap();
+    let shifted = render();
+    s.set_control("pointColor.0.range".into(), 100.0).unwrap();
+    assert_ne!(render(), shifted, "a wider range takes in more of the picture");
+    s.undo().unwrap();
+
+    run("pointColor.delete", json!({"index": 0}));
+    assert!(s.point_colors(id).is_empty());
+    assert_eq!(render(), plain);
+    s.undo().unwrap();
+    assert_eq!(s.point_colors(id).len(), 1);
+    assert_eq!(render(), shifted);
+    assert!(s.point_colors(u64::MAX).is_empty());
+}
+
+#[test]
 fn masks_list_their_shape_and_adjustments() {
     let s = MobileSession::demo();
     let id = first_photo(&s);
@@ -648,4 +773,96 @@ fn a_view_window_is_that_part_of_the_whole_frame() {
     let edge = s.render_view_window(id, w, h, w - 50, h - 40, 400, 400, false, None).unwrap().unwrap();
     assert_eq!((edge.width, edge.height), (50, 40));
     assert!(matches!(s.render_view_window(u64::MAX, w, h, 0, 0, 10, 10, false, None), Err(MobileError::NoPhoto(_))));
+}
+
+/// Answers every progress report with `go`.
+struct Listener {
+    go: bool,
+}
+
+impl MergeListener for Listener {
+    fn progress(&self, fraction: f32) -> bool {
+        assert!((0.0..=1.0).contains(&fraction), "{fraction}");
+        self.go
+    }
+}
+
+/// A scene of soft-edged random blocks for the merges to find their way in.
+fn scene(x: u32, y: u32) -> [u8; 3] {
+    let block = |x: u32, y: u32, size: u32| {
+        let n = (x / size).wrapping_mul(73_856_093) ^ (y / size).wrapping_mul(19_349_663) ^ size;
+        n.wrapping_mul(2_654_435_761) >> 24
+    };
+    let v = (block(x, y, 24) + block(x + 5, y + 9, 7)) / 2;
+    [v as u8, ((v + block(x, y, 40)) / 2) as u8, ((v + block(x + 11, y, 16)) / 2) as u8]
+}
+
+/// Import `shots` (each the scene moved by `dx`, `gain` times as bright) into a library on disk.
+fn merge_library(tag: &str, shots: &[(u32, f32)]) -> (std::path::PathBuf, Arc<MobileSession>, Vec<u64>) {
+    let dir = temp_dir(tag);
+    let paths: Vec<String> = shots
+        .iter()
+        .enumerate()
+        .map(|(i, &(dx, gain))| {
+            let file = dir.join(format!("shot{i}.bmp"));
+            write_bmp(&file, 480, 360, |x, y| scene(x + dx, y).map(|v| (f32::from(v) * gain).min(255.0) as u8));
+            file.to_string_lossy().into_owned()
+        })
+        .collect();
+    let s = MobileSession::open(dir.join("library").to_string_lossy().into_owned(), false).unwrap();
+    let ids = s.import(paths, true, false).unwrap().imported;
+    assert_eq!(ids.len(), shots.len());
+    (dir, s, ids)
+}
+
+fn merge(s: &MobileSession, command: &str, ids: &[u64], params: Value) -> Result<MergeResult, MobileError> {
+    s.merge(command.into(), ids.to_vec(), params.to_string(), Box::new(Listener { go: true }))
+}
+
+#[test]
+fn an_hdr_merge_previews_then_adds_a_photo_the_library_keeps() {
+    let (dir, s, ids) = merge_library("hdr", &[(0, 0.4), (0, 1.0), (0, 2.0)]);
+    let preview = merge(&s, "merge.hdr", &ids, json!({"preview": true, "deghost": "medium"})).unwrap();
+    let image = preview.preview.unwrap();
+    // (the engine renders a preview at 1024 px on the long edge)
+    assert_eq!((image.width, image.height, image.rgba.len()), (1024, 768, 1024 * 768 * 4));
+    assert_eq!((preview.id, s.photos().len()), (None, 3));
+
+    let cancelled = s.merge("merge.hdr".into(), ids.clone(), "{}".into(), Box::new(Listener { go: false }));
+    assert!(cancelled.unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(s.photos().len(), 3);
+    assert!(merge(&s, "photo.delete", &ids, json!({})).is_err(), "only merges");
+    assert!(merge(&s, "merge.hdrPanorama", &ids, json!({})).is_err(), "too few");
+
+    let merged = merge(&s, "merge.hdr", &ids, json!({})).unwrap();
+    let id = merged.id.unwrap();
+    assert!(!merged.reused);
+    let photo = s.photo(id).unwrap();
+    assert_eq!((photo.width, photo.height, photo.raw), (480, 360, true));
+    assert!(photo.file_name.ends_with("-HDR.dng"), "{}", photo.file_name);
+    assert!(s.render_thumbnail(id, 128).is_ok());
+
+    drop(s);
+    let again = MobileSession::open(dir.join("library").to_string_lossy().into_owned(), false).unwrap();
+    assert_eq!(again.photos().len(), 4);
+    assert!(again.render_thumbnail(id, 256).is_ok());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_panorama_is_wider_than_its_photos() {
+    let (dir, s, ids) = merge_library("pano", &[(0, 1.0), (200, 1.0), (400, 1.0)]);
+    let merged = merge(&s, "merge.panorama", &ids, json!({"projection": "perspective", "autoCrop": true})).unwrap();
+    assert_eq!((merged.left_out, merged.reduced), (0, false));
+    let photo = s.photo(merged.id.unwrap()).unwrap();
+    assert!((800..960).contains(&photo.width) && (340..400).contains(&photo.height), "{}x{}", photo.width, photo.height);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn demo_photos_cannot_be_merged() {
+    let s = MobileSession::demo();
+    let ids: Vec<u64> = s.photos().iter().take(2).map(|p| p.id).collect();
+    let why = merge(&s, "merge.hdr", &ids, json!({})).unwrap_err().to_string();
+    assert!(why.contains("demo photo"), "{why}");
 }

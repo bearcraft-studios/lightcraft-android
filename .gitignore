@@ -16,3 +16,8 @@ plan/
 *.safetensors.part
 # the phone parity tracker stays on this computer, out of the repo
 /docs/parity-mobile.md
+
+# Python tools import their public operator family.
+__pycache__/
+# Android Studio / IntelliJ project files
+.idea/

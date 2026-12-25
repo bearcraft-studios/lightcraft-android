@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.engine.DeviceAccess
 import ai.storyteller.lightcraft.engine.DevicePhoto
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,6 +34,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.graphics.drawable.toBitmap
@@ -104,7 +108,7 @@ fun HomeNav(tab: String, onTab: (String) -> Unit, modifier: Modifier = Modifier)
     val config = LocalConfiguration.current
     val width = if (config.screenWidthDp > config.screenHeightDp) 168.dp else 175.1.dp
     Row(modifier.fillMaxWidth().background(Lc.bar).height(64.2.dp), horizontalArrangement = Arrangement.Center) {
-        HomeTab(LcIcon.DevicePhotos, "Gallery", tab == "device", width) { onTab("device") }
+        HomeTab(LcIcon.DevicePhotos, stringResource(R.string.gallery_gallery), tab == "device", width) { onTab("device") }
         HomeTab(LcIcon.Library, "LightCraft", tab == "library", width) { onTab("library") }
     }
 }
@@ -116,7 +120,7 @@ fun HomeNav(tab: String, onTab: (String) -> Unit, modifier: Modifier = Modifier)
 @Composable
 fun HomeRail(tab: String, onTab: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(7.8.dp)) {
-        HomeTab(LcIcon.DevicePhotos, "Gallery", tab == "device", 80.3.dp, Modifier.height(59.3.dp), iconTop = 7.8.dp) { onTab("device") }
+        HomeTab(LcIcon.DevicePhotos, stringResource(R.string.gallery_gallery), tab == "device", 80.3.dp, Modifier.height(59.3.dp), iconTop = 7.8.dp) { onTab("device") }
         HomeTab(LcIcon.Library, "LightCraft", tab == "library", 80.3.dp, Modifier.height(59.3.dp), iconTop = 7.8.dp) { onTab("library") }
     }
 }
@@ -157,13 +161,13 @@ fun DeviceHeader(vm: AppViewModel, wide: Boolean, filterOpen: Boolean, onFolders
     Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.Bottom) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             Row(
-                Modifier.height(48.dp).clip(RoundedCornerShape(6.dp)).clickable(enabled = !wide && vm.deviceAccess != DeviceAccess.NONE, role = Role.DropdownList, onClick = onFolders)
+                Modifier.height(48.dp).clip(RoundedCornerShape(6.dp)).clickable(enabled = !wide && vm.gallery.deviceAccess != DeviceAccess.NONE, role = Role.DropdownList, onClick = onFolders)
                     .padding(start = 16.dp, end = 12.dp)
-                    .semantics { contentDescription = "${vm.deviceAlbum ?: "Photos on device"}: change folder" },
+                    .describedAs(stringResource(R.string.gallery_change_folder, vm.gallery.deviceAlbum ?: stringResource(R.string.gallery_photos_on_device))),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    vm.deviceAlbum?.ifBlank { "Other" } ?: "Photos on device",
+                    vm.gallery.deviceAlbum?.ifBlank { stringResource(R.string.gallery_other) } ?: stringResource(R.string.gallery_photos_on_device),
                     color = Lc.text,
                     fontFamily = Inter,
                     fontWeight = FontWeight.Bold,
@@ -172,30 +176,30 @@ fun DeviceHeader(vm: AppViewModel, wide: Boolean, filterOpen: Boolean, onFolders
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                 )
-                if (!wide && vm.deviceAccess != DeviceAccess.NONE) {
+                if (!wide && vm.gallery.deviceAccess != DeviceAccess.NONE) {
                     Spacer(Modifier.width(5.dp))
                     MdIcon(MdIcon.ExpandMore, null, tint = Lc.text)
                 }
             }
             androidx.compose.animation.AnimatedVisibility(
-                vm.deviceFiltered,
+                vm.gallery.deviceFiltered,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.5.dp),
                 enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
                 exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
             ) {
-                Text("Filtered", color = Lc.selected, fontFamily = Inter, fontSize = 11.sp, lineHeight = 13.sp)
+                Text(stringResource(R.string.gallery_filtered), color = Lc.selected, fontFamily = Inter, fontSize = 11.sp, lineHeight = 13.sp)
             }
         }
-        if (vm.deviceAccess != DeviceAccess.NONE) {
+        if (vm.gallery.deviceAccess != DeviceAccess.NONE) {
             Row {
-                if (!vm.selecting && vm.deviceAccess == DeviceAccess.PARTIAL) BarButton(MdIcon.Add, "Select photos", size = 48.dp, tint = Lc.text, onClick = onMoreAccess)
+                if (!vm.selecting && vm.gallery.deviceAccess == DeviceAccess.PARTIAL) BarButton(MdIcon.Add, stringResource(R.string.gallery_select_photos), size = 48.dp, tint = Lc.text, onClick = onMoreAccess)
                 if (!vm.selecting) {
-                    BarButton(MdIcon.FilterAlt, if (vm.deviceFiltered) "Filter (on)" else "Filter", size = 48.dp, tint = if (vm.deviceFiltered) Lc.selected else Lc.text, active = filterOpen, onClick = onFilter)
+                    BarButton(MdIcon.FilterAlt, if (vm.gallery.deviceFiltered) stringResource(R.string.gallery_filter_on) else stringResource(R.string.gallery_filter), size = 48.dp, tint = if (vm.gallery.deviceFiltered) Lc.selected else Lc.text, active = filterOpen, onClick = onFilter)
                 }
                 // the order: the icon turns over for oldest first
-                val turn by androidx.compose.animation.core.animateFloatAsState(if (vm.deviceAscending) -1f else 1f, label = "order")
+                val turn by androidx.compose.animation.core.animateFloatAsState(if (vm.gallery.deviceAscending) -1f else 1f, label = "order")
                 Box(Modifier.graphicsLayer { scaleY = turn }) {
-                    BarButton(LcIcon.Sort, if (vm.deviceAscending) "Toggle sort order (oldest first)" else "Toggle sort order (newest first)", size = 48.dp, tint = Lc.text, onClick = onOrder)
+                    BarButton(LcIcon.Sort, if (vm.gallery.deviceAscending) stringResource(R.string.gallery_toggle_sort_order_oldest_first) else stringResource(R.string.gallery_toggle_sort_order_newest_first), size = 48.dp, tint = Lc.text, onClick = onOrder)
                 }
             }
         }
@@ -206,13 +210,13 @@ fun DeviceHeader(vm: AppViewModel, wide: Boolean, filterOpen: Boolean, onFolders
 @Composable
 fun DeviceGridSheet(vm: AppViewModel, onDismiss: () -> Unit) {
     LcSheet(onDismiss) {
-        SheetRow(LcIcon.SelectBox, "Select", enabled = vm.shownDevicePhotos.isNotEmpty()) {
+        SheetRow(LcIcon.SelectBox, stringResource(R.string.gallery_select), enabled = vm.gallery.shownDevicePhotos.isNotEmpty()) {
             onDismiss()
-            vm.startDeviceSelectingNone()
+            vm.gallery.startDeviceSelectingNone()
         }
         SheetDivider()
-        SheetHeading("Segmentation")
-        segmentUnits.forEach { (unit, label) -> RadioRow(label, vm.deviceSegment == unit) { vm.setDeviceSegments(unit) } }
+        SheetHeading(stringResource(R.string.gallery_segmentation))
+        segmentUnits.forEach { (unit, label) -> RadioRow(stringResource(label), vm.gallery.deviceSegment == unit) { vm.gallery.setDeviceSegments(unit) } }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -221,12 +225,12 @@ fun DeviceGridSheet(vm: AppViewModel, onDismiss: () -> Unit) {
 @Composable
 fun DeviceFilterSheet(vm: AppViewModel, onDismiss: () -> Unit) {
     LcSheet(onDismiss) {
-        SheetHeading("Filters")
+        SheetHeading(stringResource(R.string.gallery_filters))
         SheetDivider()
-        listOf(Triple("jpg", LcIcon.Photos, "JPGs / PNGs"), Triple("raw", LcIcon.Camera, "Raws")).forEach { (kind, icon, label) ->
-            val on = kind in vm.deviceKinds
-            SheetRow(icon, label, trailing = { MdIcon(if (on) MdIcon.CheckBox else MdIcon.CheckBoxOutline, if (on) "Shown" else "Hidden", tint = if (on) Lc.check else Lc.text) }) {
-                vm.toggleDeviceKind(kind)
+        listOf(Triple("jpg", LcIcon.Photos, stringResource(R.string.gallery_jpgs_pngs)), Triple("raw", LcIcon.Camera, stringResource(R.string.gallery_raws))).forEach { (kind, icon, label) ->
+            val on = kind in vm.gallery.deviceKinds
+            SheetRow(icon, label, trailing = { MdIcon(if (on) MdIcon.CheckBox else MdIcon.CheckBoxOutline, if (on) stringResource(R.string.gallery_shown) else stringResource(R.string.gallery_hidden), tint = if (on) Lc.check else Lc.text) }) {
+                vm.gallery.toggleDeviceKind(kind)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -237,11 +241,11 @@ fun DeviceFilterSheet(vm: AppViewModel, onDismiss: () -> Unit) {
 @Composable
 fun DeviceImportSheet(onDismiss: () -> Unit, onLibrary: () -> Unit, onAlbum: () -> Unit) {
     LcSheet(onDismiss) {
-        SheetRow(LcIcon.Import, "Import into LightCraft") {
+        SheetRow(LcIcon.Import, stringResource(R.string.gallery_import_into_lightcraft)) {
             onDismiss()
             onLibrary()
         }
-        SheetRow(LcIcon.Photos, "Import & add to LightCraft album") { onAlbum() }
+        SheetRow(LcIcon.Photos, stringResource(R.string.gallery_import_and_add_to_lightcraft_album)) { onAlbum() }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -259,6 +263,7 @@ class GalleryPickers(val apps: List<PickerApp>, val openWith: (PickerApp) -> Uni
 @Composable
 fun rememberGalleryPickers(vm: AppViewModel): GalleryPickers {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val prefs = remember { context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE) }
     var last by remember { mutableStateOf(prefs.getString("galleryOpenFrom", null)) }
     val apps = remember(last) {
@@ -283,7 +288,7 @@ fun rememberGalleryPickers(vm: AppViewModel): GalleryPickers {
             last = app.component.packageName
             runCatching {
                 withApp.launch(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE).setComponent(app.component))
-            }.onFailure { vm.tell("${app.label} couldn't be opened") }
+            }.onFailure { vm.tell(resources.getString(R.string.gallery_app_not_opened, app.label)) }
         },
         // Android types some raws (Canon's CR3, for one) as plain data, not images: the system's
         // picker lists them only when it is asked for that too
@@ -326,8 +331,8 @@ fun FolderPane(vm: AppViewModel, pickers: GalleryPickers, onMoreAccess: () -> Un
 
 @Composable
 private fun FolderList(vm: AppViewModel, pickers: GalleryPickers, onMoreAccess: () -> Unit, onPicked: () -> Unit) {
-    val folders = remember(vm.devicePhotos) {
-        vm.devicePhotos.groupBy { it.album }.map { (album, photos) -> album to photos }.sortedByDescending { it.second.size }
+    val folders = remember(vm.gallery.devicePhotos) {
+        vm.gallery.devicePhotos.groupBy { it.album }.map { (album, photos) -> album to photos }.sortedByDescending { it.second.size }
     }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(96.dp),
@@ -336,12 +341,12 @@ private fun FolderList(vm: AppViewModel, pickers: GalleryPickers, onMoreAccess: 
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (vm.deviceAccess == DeviceAccess.PARTIAL) {
+        if (vm.gallery.deviceAccess == DeviceAccess.PARTIAL) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "partial") {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("LightCraft sees only the photos you picked.", color = Lc.textDim, fontFamily = Inter, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.gallery_lightcraft_sees_only_the_photos_you_picked), color = Lc.textDim, fontFamily = Inter, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text(
-                        "Change",
+                        stringResource(R.string.gallery_change),
                         color = Lc.selected,
                         fontFamily = Inter,
                         fontSize = 13.sp,
@@ -350,7 +355,7 @@ private fun FolderList(vm: AppViewModel, pickers: GalleryPickers, onMoreAccess: 
                 }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "openFrom") { SheetHeading("Open from") }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "openFrom") { SheetHeading(stringResource(R.string.gallery_open_from)) }
         item(span = { GridItemSpan(maxLineSpan) }, key = "apps") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pickers.apps.forEach { app ->
@@ -359,16 +364,16 @@ private fun FolderList(vm: AppViewModel, pickers: GalleryPickers, onMoreAccess: 
                         pickers.openWith(app)
                     }
                 }
-                OpenFromEntry("Browse", { LcIcon(LcIcon.Folder, null, tint = Lc.text, size = 32.dp) }) {
+                OpenFromEntry(stringResource(R.string.gallery_browse), { LcIcon(LcIcon.Folder, null, tint = Lc.text, size = 32.dp) }) {
                     onPicked()
                     pickers.browse()
                 }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "albums") { SheetHeading("Albums") }
-        item(key = "all") { FolderTile(vm, "Photos on device", vm.devicePhotos.size, null, vm.deviceAlbum == null) { vm.showDeviceAlbum(null); onPicked() } }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "albums") { SheetHeading(stringResource(R.string.gallery_albums)) }
+        item(key = "all") { FolderTile(vm, stringResource(R.string.gallery_photos_on_device), vm.gallery.devicePhotos.size, null, vm.gallery.deviceAlbum == null) { vm.gallery.showDeviceAlbum(null); onPicked() } }
         items(folders, key = { "f:${it.first}" }) { (album, photos) ->
-            FolderTile(vm, album.ifBlank { "Other" }, photos.size, photos.firstOrNull(), vm.deviceAlbum == album) { vm.showDeviceAlbum(album); onPicked() }
+            FolderTile(vm, album.ifBlank { stringResource(R.string.gallery_other) }, photos.size, photos.firstOrNull(), vm.gallery.deviceAlbum == album) { vm.gallery.showDeviceAlbum(album); onPicked() }
         }
     }
 }
@@ -387,7 +392,7 @@ private fun OpenFromEntry(label: String, icon: @Composable () -> Unit, onClick: 
 /** A folder: a square of its newest photo (all photos: an icon), its name and how many. */
 @Composable
 private fun FolderTile(vm: AppViewModel, name: String, count: Int, cover: DevicePhoto?, chosen: Boolean, onClick: () -> Unit) {
-    val thumb by produceState(cover?.let { vm.peekDeviceThumbnail(it) }, cover?.id) { cover?.let { c -> vm.deviceThumbnail(c)?.let { value = it } } }
+    val thumb by produceState(cover?.let { vm.gallery.peekDeviceThumbnail(it) }, cover?.id) { cover?.let { c -> vm.gallery.deviceThumbnail(c)?.let { value = it } } }
     Column(Modifier.clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button, onClick = onClick).semantics { selected = chosen }) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Lc.cell)
@@ -408,23 +413,23 @@ private fun FolderTile(vm: AppViewModel, name: String, count: Int, cover: Device
 /** Import's question about photos the library has already, as the reference's: them, then import them anyway or skip them. */
 @Composable
 fun DuplicateDialog(vm: AppViewModel) {
-    val q = vm.duplicateQuestion ?: return
+    val q = vm.gallery.duplicateQuestion ?: return
     val n = q.photos.size
     AlertDialog(
         onDismissRequest = { q.answer(null) },
         containerColor = Lc.dialog,
-        title = { Text(if (n == 1) "This photo is in LightCraft already" else "These $n photos are in LightCraft already", fontFamily = Inter, color = Lc.text, fontSize = 18.sp) },
+        title = { Text(pluralStringResource(R.plurals.gallery_already_in_library, n, n), fontFamily = Inter, color = Lc.text, fontSize = 18.sp) },
         text = {
             LazyVerticalGrid(GridCells.Adaptive(64.dp), Modifier.heightIn(max = 260.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(q.photos, key = { it.id }) { p ->
-                    val thumb by produceState(vm.peekDeviceThumbnail(p), p.id) { vm.deviceThumbnail(p)?.let { value = it } }
+                    val thumb by produceState(vm.gallery.peekDeviceThumbnail(p), p.id) { vm.gallery.deviceThumbnail(p)?.let { value = it } }
                     Box(Modifier.aspectRatio(1f).background(Lc.cell)) { thumb?.let { Image(it, p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { q.answer(true) }) { Text("Import duplicate", fontFamily = Inter, color = Lc.selected) } },
+        confirmButton = { TextButton(onClick = { q.answer(true) }) { Text(stringResource(R.string.gallery_import_duplicate), fontFamily = Inter, color = Lc.selected) } },
         dismissButton = {
-            TextButton(onClick = { q.answer(if (q.all) null else false) }) { Text(if (q.all) "Cancel" else "Skip import", fontFamily = Inter, color = Lc.text) }
+            TextButton(onClick = { q.answer(if (q.all) null else false) }) { Text(if (q.all) stringResource(R.string.common_cancel) else stringResource(R.string.gallery_skip_import), fontFamily = Inter, color = Lc.text) }
         },
     )
 }
@@ -436,24 +441,24 @@ fun DuplicateDialog(vm: AppViewModel) {
  */
 @Composable
 fun DeviceDeletionHost(vm: AppViewModel, asking: Boolean, onAsked: () -> Unit) {
-    val n = vm.deviceSelected.size
+    val n = vm.gallery.deviceSelected.size
     var dontAsk by remember(asking) { mutableStateOf(false) }
     if (asking) {
-        val many = n > AppViewModel.DELETE_BATCH
+        val many = n > DeviceGallery.DELETE_BATCH
         AlertDialog(
             onDismissRequest = onAsked,
             containerColor = Lc.dialog,
-            title = { Text(if (n == 1) "Delete 1 photo from this phone?" else "Delete $n photos from this phone?", fontFamily = Inter, color = Lc.text, fontSize = 18.sp) },
+            title = { Text(pluralStringResource(R.plurals.gallery_delete_from_phone, n, n), fontFamily = Inter, color = Lc.text, fontSize = 18.sp) },
             text = {
                 Column {
-                    Text(if (n == 1) "The original of this photo is deleted from your phone." else "The originals of these $n photos are deleted from your phone.", fontFamily = Inter, color = Lc.textDim)
-                    Text("They can't be brought back.", fontFamily = Inter, color = Lc.text, modifier = Modifier.padding(top = 8.dp))
+                    Text(pluralStringResource(R.plurals.gallery_originals_deleted, n, n), fontFamily = Inter, color = Lc.textDim)
+                    Text(stringResource(R.string.gallery_they_cant_be_brought_back), fontFamily = Inter, color = Lc.text, modifier = Modifier.padding(top = 8.dp))
                     if (many) {
-                        Text("Your phone asks you to confirm each batch of up to ${AppViewModel.DELETE_BATCH}.", fontFamily = Inter, color = Lc.textDim, modifier = Modifier.padding(top = 8.dp))
+                        Text(pluralStringResource(R.plurals.gallery_confirm_batches, DeviceGallery.DELETE_BATCH, DeviceGallery.DELETE_BATCH), fontFamily = Inter, color = Lc.textDim, modifier = Modifier.padding(top = 8.dp))
                     } else {
                         Row(Modifier.padding(top = 8.dp).fillMaxWidth().toggleable(dontAsk, role = Role.Checkbox) { dontAsk = it }, verticalAlignment = Alignment.CenterVertically) {
                             MdIcon(if (dontAsk) MdIcon.CheckBox else MdIcon.CheckBoxOutline, null, tint = if (dontAsk) Lc.check else Lc.text)
-                            Text("Don't ask again", fontFamily = Inter, color = Lc.text, modifier = Modifier.padding(start = 10.dp))
+                            Text(stringResource(R.string.gallery_dont_ask_again), fontFamily = Inter, color = Lc.text, modifier = Modifier.padding(start = 10.dp))
                         }
                     }
                 }
@@ -461,43 +466,43 @@ fun DeviceDeletionHost(vm: AppViewModel, asking: Boolean, onAsked: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     onAsked()
-                    if (dontAsk) vm.stopAskingBeforeDelete(true)
-                    vm.startDeviceDelete()
-                }) { Text("Continue", fontFamily = Inter, color = Lc.reject) }
+                    if (dontAsk) vm.gallery.stopAskingBeforeDelete(true)
+                    vm.gallery.startDeviceDelete()
+                }) { Text(stringResource(R.string.gallery_continue), fontFamily = Inter, color = Lc.reject) }
             },
-            dismissButton = { TextButton(onClick = onAsked) { Text("Cancel", fontFamily = Inter, color = Lc.text) } },
+            dismissButton = { TextButton(onClick = onAsked) { Text(stringResource(R.string.common_cancel), fontFamily = Inter, color = Lc.text) } },
         )
     }
-    val d = vm.deviceDeletion ?: return
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> vm.deleteBatchAnswered(r.resultCode == android.app.Activity.RESULT_OK) }
+    val d = vm.gallery.deviceDeletion ?: return
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> vm.gallery.deleteBatchAnswered(r.resultCode == android.app.Activity.RESULT_OK) }
     if (!d.done) {
         LaunchedEffect(d, d.batch, d.answers) {
-            vm.nextDeleteRequest()?.let { sender ->
-                runCatching { request.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure { vm.deleteBatchAnswered(false) }
+            vm.gallery.nextDeleteRequest()?.let { sender ->
+                runCatching { request.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure { vm.gallery.deleteBatchAnswered(false) }
             }
         }
         return
     }
     // cancelled at once (one batch, nothing gone): nothing to tell
     if (d.stopped && d.deleted == 0 && d.batches.size == 1) {
-        LaunchedEffect(d) { vm.closeDeviceDeletion() }
+        LaunchedEffect(d) { vm.gallery.closeDeviceDeletion() }
         return
     }
     AlertDialog(
-        onDismissRequest = { vm.closeDeviceDeletion() },
+        onDismissRequest = { vm.gallery.closeDeviceDeletion() },
         containerColor = Lc.dialog,
-        title = { Text(if (d.stopped) "Deletion stopped" else "Deletion complete", fontFamily = Inter, color = Lc.text, fontSize = 18.sp) },
+        title = { Text(if (d.stopped) stringResource(R.string.gallery_deletion_stopped) else stringResource(R.string.gallery_deletion_complete), fontFamily = Inter, color = Lc.text, fontSize = 18.sp) },
         text = {
             Column {
-                Text("${d.deleted} of ${d.uris.size} photos deleted.", fontFamily = Inter, color = Lc.text)
+                Text(pluralStringResource(R.plurals.gallery_deleted_of, d.uris.size, d.deleted, d.uris.size), fontFamily = Inter, color = Lc.text)
                 if (d.stopped) {
-                    Text("Stopped after ${d.batch} of ${d.batches.size} batches.", fontFamily = Inter, color = Lc.textDim, modifier = Modifier.padding(top = 6.dp))
+                    Text(pluralStringResource(R.plurals.gallery_stopped_after, d.batches.size, d.batch, d.batches.size), fontFamily = Inter, color = Lc.textDim, modifier = Modifier.padding(top = 6.dp))
                 } else if (d.deleted < d.uris.size) {
-                    Text("${d.uris.size - d.deleted} couldn't be deleted.", fontFamily = Inter, color = Lc.caution, modifier = Modifier.padding(top = 6.dp))
+                    Text(pluralStringResource(R.plurals.gallery_not_deleted, d.uris.size - d.deleted, d.uris.size - d.deleted), fontFamily = Inter, color = Lc.caution, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { vm.closeDeviceDeletion() }) { Text("Done", fontFamily = Inter, color = Lc.selected) } },
+        confirmButton = { TextButton(onClick = { vm.gallery.closeDeviceDeletion() }) { Text(stringResource(R.string.common_done), fontFamily = Inter, color = Lc.selected) } },
     )
 }
 
@@ -505,10 +510,10 @@ fun DeviceDeletionHost(vm: AppViewModel, asking: Boolean, onAsked: () -> Unit) {
 class DeviceGroup(val key: String, val label: String?, val photos: List<DevicePhoto>)
 
 /** [photos] (in their order) under a heading for each year, month, day or hour taken ([unit]; `none`: one group), in [zone]. */
-fun deviceGroups(photos: List<DevicePhoto>, unit: String, zone: ZoneId = ZoneId.systemDefault()): List<DeviceGroup> {
+fun deviceGroups(photos: List<DevicePhoto>, unit: String, noDate: String, unknownDate: String, zone: ZoneId = ZoneId.systemDefault()): List<DeviceGroup> {
     if (photos.isEmpty()) return emptyList()
     if (unit !in listOf("year", "month", "day", "hour")) return listOf(DeviceGroup("", null, photos))
-    return byDate(photos, zone, unit) { it.taken }.map { (key, run) -> DeviceGroup(key, if (key.isEmpty()) "No date" else segmentLabel(key), run) }
+    return byDate(photos, zone, unit) { it.taken }.map { (key, run) -> DeviceGroup(key, if (key.isEmpty()) noDate else segmentLabel(key, unknownDate), run) }
 }
 
 /** [items] in runs by the day (ISO, in [zone]) of their time [millis], in their order. */
@@ -546,27 +551,27 @@ fun <T> byDate(items: List<T>, zone: ZoneId, unit: String, millis: (T) -> Long):
  */
 @Composable
 fun DeviceGallery(vm: AppViewModel, list: LazyListState, denied: Boolean, onAllow: () -> Unit, onSettings: () -> Unit, onBrowse: () -> Unit) {
-    if (vm.deviceAccess == DeviceAccess.NONE) {
+    if (vm.gallery.deviceAccess == DeviceAccess.NONE) {
         DeviceEmpty(
-            "No access to photos",
-            "LightCraft needs access to the photos on your phone to edit them.",
-            if (denied) "Change permissions" to onSettings else "Allow" to onAllow,
+            stringResource(R.string.gallery_no_access_to_photos),
+            stringResource(R.string.gallery_lightcraft_needs_access_to_the_photos_on),
+            if (denied) stringResource(R.string.gallery_change_permissions) to onSettings else stringResource(R.string.gallery_allow) to onAllow,
             big = true,
         )
         return
     }
-    val shown = vm.shownDevicePhotos
+    val shown = vm.gallery.shownDevicePhotos
     when {
         shown.isNotEmpty() -> DeviceGrid(vm, shown, list)
-        vm.devicePhotos.isNotEmpty() && vm.deviceFiltered -> DeviceEmpty("Nothing matches", "Try another filter.", "Clear filter" to { vm.clearDeviceFilter() })
-        vm.deviceAccess == DeviceAccess.PARTIAL -> DeviceEmpty(
-            "No photos found",
-            "This folder is empty, or LightCraft can see only a few of your photos.",
-            "Change permissions" to onSettings,
-            second = "Select photos" to onAllow,
+        vm.gallery.devicePhotos.isNotEmpty() && vm.gallery.deviceFiltered -> DeviceEmpty(stringResource(R.string.gallery_nothing_matches), stringResource(R.string.gallery_try_another_filter), stringResource(R.string.gallery_clear_filter) to { vm.gallery.clearDeviceFilter() })
+        vm.gallery.deviceAccess == DeviceAccess.PARTIAL -> DeviceEmpty(
+            stringResource(R.string.gallery_no_photos_found),
+            stringResource(R.string.gallery_this_folder_is_empty_or_lightcraft_can),
+            stringResource(R.string.gallery_change_permissions) to onSettings,
+            second = stringResource(R.string.gallery_select_photos) to onAllow,
         )
-        vm.deviceAlbum != null -> DeviceEmpty("No photos found", "There are no photos in this folder.", "Browse device" to onBrowse)
-        else -> DeviceEmpty("No photos found", "There are no photos on this phone.", "Browse device" to onBrowse)
+        vm.gallery.deviceAlbum != null -> DeviceEmpty(stringResource(R.string.gallery_no_photos_found), stringResource(R.string.gallery_there_are_no_photos_in_this_folder), stringResource(R.string.gallery_browse_device) to onBrowse)
+        else -> DeviceEmpty(stringResource(R.string.gallery_no_photos_found), stringResource(R.string.gallery_there_are_no_photos_on_this_phone), stringResource(R.string.gallery_browse_device) to onBrowse)
     }
 }
 
@@ -574,11 +579,13 @@ fun DeviceGallery(vm: AppViewModel, list: LazyListState, denied: Boolean, onAllo
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeviceGrid(vm: AppViewModel, photos: List<DevicePhoto>, list: LazyListState) {
-    val groups = remember(photos, vm.deviceSegment) { deviceGroups(photos, vm.deviceSegment) }
+    val noDate = stringResource(R.string.gallery_no_date)
+    val unknownDate = stringResource(R.string.library_unknown_date)
+    val groups = remember(photos, vm.gallery.deviceSegment, noDate, unknownDate) { deviceGroups(photos, vm.gallery.deviceSegment, noDate, unknownDate) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideways = maxWidth > maxHeight
         val inner = (maxWidth - 11.7.dp).value
-        val k = AppViewModel.GRID_SIZES.getOrElse(vm.deviceGridSize) { 1f }
+        val k = AppViewModel.GRID_SIZES.getOrElse(vm.gallery.deviceGridSize) { 1f }
         val target = ((if (sideways) 110f else 125.5f) * k).coerceIn(84f, 520f)
         val rows = remember(groups, inner, target) { groups.map { g -> justify(g.photos.map { it.aspect }, inner, target = target, gap = 3.9f) } }
         LazyColumn(
@@ -597,7 +604,7 @@ private fun DeviceGrid(vm: AppViewModel, photos: List<DevicePhoto>, list: LazyLi
                             ev.changes.forEach { it.consume() }
                         }
                     } while (ev.changes.any { it.pressed })
-                    if (scale > 1.2f) vm.stepDeviceGridSize(1) else if (scale < 0.83f) vm.stepDeviceGridSize(-1)
+                    if (scale > 1.2f) vm.gallery.stepDeviceGridSize(1) else if (scale < 0.83f) vm.gallery.stepDeviceGridSize(-1)
                 }
             },
         ) {
@@ -605,7 +612,7 @@ private fun DeviceGrid(vm: AppViewModel, photos: List<DevicePhoto>, list: LazyLi
                 g.label?.let { label ->
                     stickyHeader(key = "g:$gi:${g.key}", contentType = "heading") {
                         // choosing, a tap on a heading chooses its photos (or, all chosen, none of them)
-                        GroupHeading(label, g.photos.size, if (vm.selecting) ({ vm.toggleDeviceGroup(g.photos) }) else null)
+                        GroupHeading(label, g.photos.size, if (vm.selecting) ({ vm.gallery.toggleDeviceGroup(g.photos) }) else null)
                     }
                 }
                 items(rows[gi], key = { r -> "row:${g.photos[r.start].id}" }, contentType = { "row" }) { r ->
@@ -640,13 +647,13 @@ private fun GroupHeading(label: String, count: Int, onClick: (() -> Unit)?) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeviceCell(vm: AppViewModel, p: DevicePhoto, modifier: Modifier) {
-    val thumb by produceState(vm.peekDeviceThumbnail(p), p.id) { vm.deviceThumbnail(p)?.let { value = it } }
-    val chosen = vm.selecting && p.id in vm.deviceSelected
+    val thumb by produceState(vm.gallery.peekDeviceThumbnail(p), p.id) { vm.gallery.deviceThumbnail(p)?.let { value = it } }
+    val chosen = vm.selecting && p.id in vm.gallery.deviceSelected
     Box(
         modifier.background(Lc.cell).combinedClickable(
             role = Role.Button,
-            onLongClick = { if (!vm.selecting) vm.startDeviceSelecting(p) else vm.toggleDevice(p) },
-        ) { if (vm.selecting) vm.toggleDevice(p) else vm.openDevicePhoto(p) }
+            onLongClick = { if (!vm.selecting) vm.gallery.startDeviceSelecting(p) else vm.gallery.toggleDevice(p) },
+        ) { if (vm.selecting) vm.gallery.toggleDevice(p) else vm.openDevicePhoto(p) }
             .semantics { selected = chosen },
     ) {
         thumb?.let { Image(it, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
@@ -657,7 +664,7 @@ private fun DeviceCell(vm: AppViewModel, p: DevicePhoto, modifier: Modifier) {
                     .background(if (chosen) Lc.selected else Color.Black.copy(alpha = 0.25f))
                     .border(1.5.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { if (chosen) MdIcon(MdIcon.Check, "Selected", tint = Color.White, size = 16.dp) }
+            ) { if (chosen) MdIcon(MdIcon.Check, stringResource(R.string.common_selected), tint = Color.White, size = 16.dp) }
         }
     }
 }

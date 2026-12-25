@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.PresetInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,11 +42,11 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun PresetOptionsSheet(onCreate: () -> Unit, onManage: () -> Unit, onImport: () -> Unit, onHelp: () -> Unit, onDismiss: () -> Unit) {
     LcSheet(onDismiss, inset = 12.6.dp) {
-        PresetOptionRow(LcIcon.CreatePreset, "Create Preset", onCreate)
-        PresetOptionRow(LcIcon.Sliders, "Manage Presets", onManage)
-        PresetOptionRow(LcIcon.Import, "Import Presets", onImport)
+        PresetOptionRow(LcIcon.CreatePreset, stringResource(R.string.presets_create_preset), onCreate)
+        PresetOptionRow(LcIcon.Sliders, stringResource(R.string.presets_manage_presets), onManage)
+        PresetOptionRow(LcIcon.Import, stringResource(R.string.presets_import_presets), onImport)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF393939)))
-        PresetOptionRow(MdIcon.HelpOutline, "Help", onHelp)
+        PresetOptionRow(MdIcon.HelpOutline, stringResource(R.string.common_help), onHelp)
     }
 }
 
@@ -72,15 +74,15 @@ fun ManagePresetsPage(vm: AppViewModel, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Lc.wbList).windowInsetsPadding(WindowInsets.systemBars)) {
             Row(Modifier.fillMaxWidth().height(56.dp).background(Lc.primary), verticalAlignment = Alignment.CenterVertically) {
                 if (open == null) {
-                    BarButton(MdIcon.Close, "Cancel", size = 56.dp, tint = Color.White, onClick = onDismiss)
-                    Text("Manage Presets", color = Color.White, fontFamily = Inter, fontSize = 19.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
-                    BarButton(MdIcon.Check, "Apply", size = 56.dp, tint = Color.White) {
+                    BarButton(MdIcon.Close, stringResource(R.string.common_cancel), size = 56.dp, tint = Color.White, onClick = onDismiss)
+                    Text(stringResource(R.string.presets_manage_presets), color = Color.White, fontFamily = Inter, fontSize = 19.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
+                    BarButton(MdIcon.Check, stringResource(R.string.common_apply), size = 56.dp, tint = Color.White) {
                         vm.hidePresetGroups(hidden)
                         onDismiss()
                     }
                 } else {
-                    BarButton(MdIcon.ArrowBack, "Back", size = 56.dp, tint = Color.White) { open = null }
-                    Text("Preset Groups", color = Color.White, fontFamily = Inter, fontSize = 19.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
+                    BarButton(MdIcon.ArrowBack, stringResource(R.string.common_back), size = 56.dp, tint = Color.White) { open = null }
+                    Text(stringResource(R.string.presets_preset_groups), color = Color.White, fontFamily = Inter, fontSize = 19.sp, modifier = Modifier.padding(start = 16.dp).weight(1f))
                 }
             }
             val list = when (open) {
@@ -89,8 +91,8 @@ fun ManagePresetsPage(vm: AppViewModel, onDismiss: () -> Unit) {
                 null -> null
             }
             if (list == null) {
-                Text("Preset Groups", color = Lc.panelTextDim, fontFamily = Inter, fontSize = 14.sp, modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp))
-                listOf(true to ("LightCraft" to builtin), false to ("Yours" to yours)).forEach { (key, named) ->
+                Text(stringResource(R.string.presets_preset_groups), color = Lc.panelTextDim, fontFamily = Inter, fontSize = 14.sp, modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp))
+                listOf(true to ("LightCraft" to builtin), false to (stringResource(R.string.presets_yours) to yours)).forEach { (key, named) ->
                     val (name, groups) = named
                     Row(
                         Modifier.fillMaxWidth().height(54.dp).clickable(enabled = groups.isNotEmpty(), role = Role.Button) { open = key }.padding(start = 24.dp, end = 12.dp),
@@ -135,14 +137,14 @@ fun PresetManageSheet(vm: AppViewModel, preset: PresetInfo, onDismiss: () -> Uni
     var naming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     if (renaming) {
-        NameDialog("Rename Preset", "Rename", initial = preset.name, onDismiss = { renaming = false }) { name ->
+        NameDialog(stringResource(R.string.presets_rename_preset), stringResource(R.string.common_rename), initial = preset.name, onDismiss = { renaming = false }) { name ->
             renaming = false
             onDismiss()
             vm.renamePreset(preset.id, name)
         }
     }
     if (naming) {
-        NameDialog("New Preset Group", "Move", onDismiss = { naming = false }) { group ->
+        NameDialog(stringResource(R.string.presets_new_preset_group), stringResource(R.string.presets_move), onDismiss = { naming = false }) { group ->
             naming = false
             onDismiss()
             vm.movePreset(preset.id, group)
@@ -152,31 +154,31 @@ fun PresetManageSheet(vm: AppViewModel, preset: PresetInfo, onDismiss: () -> Uni
         AlertDialog(
             onDismissRequest = { deleting = false },
             containerColor = Lc.dialog,
-            title = { Text("Delete Preset", fontFamily = Inter, color = Lc.text) },
-            text = { Text("Delete “${preset.name}”? This can't be undone.", fontFamily = Inter, color = Lc.textDim) },
+            title = { Text(stringResource(R.string.presets_delete_preset), fontFamily = Inter, color = Lc.text) },
+            text = { Text(stringResource(R.string.presets_delete_question, preset.name), fontFamily = Inter, color = Lc.textDim) },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = false
                     onDismiss()
                     vm.deletePreset(preset.id)
-                }) { Text("Delete", fontFamily = Inter, color = Lc.selected) }
+                }) { Text(stringResource(R.string.common_delete), fontFamily = Inter, color = Lc.selected) }
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel", fontFamily = Inter, color = Lc.text) } },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.common_cancel), fontFamily = Inter, color = Lc.text) } },
         )
     }
     LcSheet(onDismiss) {
         if (!moving) {
             SheetHeading(preset.name)
             SheetDivider()
-            SheetRow(LcIcon.Versions, "Replace") {
+            SheetRow(LcIcon.Versions, stringResource(R.string.presets_replace)) {
                 onDismiss()
                 vm.updatePreset(preset.id)
             }
-            SheetRow(LcIcon.Pencil, "Rename") { renaming = true }
-            SheetRow(LcIcon.Folder, "Move to") { moving = true }
-            SheetRow(LcIcon.Trash, "Delete") { deleting = true }
+            SheetRow(LcIcon.Pencil, stringResource(R.string.common_rename)) { renaming = true }
+            SheetRow(LcIcon.Folder, stringResource(R.string.presets_move_to)) { moving = true }
+            SheetRow(LcIcon.Trash, stringResource(R.string.common_delete)) { deleting = true }
         } else {
-            SheetHeading("Preset Groups")
+            SheetHeading(stringResource(R.string.presets_preset_groups))
             SheetDivider()
             val groups = remember(vm.presets) { (listOf("User Presets") + vm.presets.filter { !it.builtin }.map { it.group }).distinct() }
             groups.forEach { g ->
@@ -185,7 +187,7 @@ fun PresetManageSheet(vm: AppViewModel, preset: PresetInfo, onDismiss: () -> Uni
                     if (g != preset.group) vm.movePreset(preset.id, g)
                 }
             }
-            SheetRow(MdIcon.Add, "New Preset Group") { naming = true }
+            SheetRow(MdIcon.Add, stringResource(R.string.presets_new_preset_group)) { naming = true }
         }
         Spacer(Modifier.height(8.dp))
     }

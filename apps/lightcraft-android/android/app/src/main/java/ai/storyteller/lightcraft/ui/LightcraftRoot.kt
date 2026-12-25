@@ -40,6 +40,6 @@ fun LightcraftRoot(vm: AppViewModel, onPickPhotos: () -> Unit, onPickFiles: () -
             val ed = if (editing) vm.editor ?: last[0] else null
             if (ed == null) LibraryScreen(vm, snackbar, grid, onPickPhotos, onPickFiles, onCamera) else EditorScreen(vm, ed, snackbar)
         }
-        if (vm.slideshow != null) Slideshow(vm)
+        if (vm.slides.slideshow != null) Slideshow(vm)
     }
 }

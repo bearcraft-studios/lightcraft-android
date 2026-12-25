@@ -1,5 +1,6 @@
 package ai.storyteller.lightcraft.ui
 
+import ai.storyteller.lightcraft.R
 import ai.storyteller.lightcraft.core.PhotoFlag
 import ai.storyteller.lightcraft.core.PhotoInfo
 import ai.storyteller.lightcraft.engine.DeviceAccess
@@ -95,6 +96,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -149,9 +152,9 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
     // refused for good (the system won't ask again): the Device tab's button opens the app's settings
     var refused by remember { mutableStateOf(false) }
     val askAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        vm.refreshDevice()
+        vm.gallery.refreshDevice()
         val activity = context as? Activity
-        refused = vm.deviceAccess == DeviceAccess.NONE && activity != null && DeviceMedia.permissions().none { activity.shouldShowRequestPermissionRationale(it) }
+        refused = vm.gallery.deviceAccess == DeviceAccess.NONE && activity != null && DeviceMedia.permissions().none { activity.shouldShowRequestPermissionRationale(it) }
     }
     val openSettings = {
         runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
@@ -161,10 +164,10 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
     // the Gallery tab: its grid (the order's toggle goes back to its top), its folders' pickers, its Delete
     val deviceList = rememberLazyListState()
     val pickers = rememberGalleryPickers(vm)
-    val onDeviceDelete = { if (vm.deviceSelected.size > AppViewModel.DELETE_BATCH || !vm.deviceDeleteUnasked) askingDelete = true else vm.startDeviceDelete() }
+    val onDeviceDelete = { if (vm.gallery.deviceSelected.size > DeviceGallery.DELETE_BATCH || !vm.gallery.deviceDeleteUnasked) askingDelete = true else vm.gallery.startDeviceDelete() }
     // back in the app (from the settings, say): the gallery may have changed
     LifecycleResumeEffect(device) {
-        if (device) vm.refreshDevice()
+        if (device) vm.gallery.refreshDevice()
         onPauseOrDispose {}
     }
     val scope = rememberCoroutineScope()
@@ -175,7 +178,7 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
     val query = if (device) "" else vm.filter.text
     val setQuery = { t: String -> if (!device && t != vm.filter.text) vm.updateFilter(vm.filter.copy(text = t)) }
     val deviceOrder = {
-        vm.toggleDeviceOrder()
+        vm.gallery.toggleDeviceOrder()
         scope.launch { runCatching { deviceList.scrollToItem(0) } }
         Unit
     }
@@ -208,7 +211,7 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
             val body: @Composable BoxScope.() -> Unit = {
                 val error = vm.loadError
                 when {
-                    error != null -> Centered("LightCraft couldn't start its engine:\n$error")
+                    error != null -> Centered(stringResource(R.string.library_engine_failed, error))
                     vm.engine == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Lc.highlight, trackColor = Lc.divider)
                     device -> DeviceGallery(vm, deviceList, refused, onAllow = askMore, onSettings = openSettings, onBrowse = pickers.browse)
                     vm.photos.isEmpty() -> EmptyLibrary(vm, Modifier.align(Alignment.Center))
@@ -306,6 +309,7 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
             }
         }
     }
+    MergeUi(vm)
     val density = LocalDensity.current
     val placement = if (wide) popupPlacement(sheet, anchors, density) else null
     CompositionLocalProvider(LocalPopupPlacement provides placement) {
@@ -316,8 +320,8 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
                 "more" -> MoreSheet(vm, onDismiss = { sheet = null }, onPickPhotos = onPickPhotos, onPickFiles = onPickFiles)
                 "rate" -> RateFlagSheet(vm) { sheet = null }
                 "album" -> AddToAlbumSheet(vm, onDismiss = { sheet = null }, onNewAlbum = { naming = true })
-                "deviceAlbum" -> AddToAlbumSheet(vm, onDismiss = { sheet = null }, onNewAlbum = { deviceNaming = true }) { vm.importDeviceSelected(it) }
-                "deviceImport" -> DeviceImportSheet(onDismiss = { sheet = null }, onLibrary = { vm.importDeviceSelected() }, onAlbum = { sheet = "deviceAlbum" })
+                "deviceAlbum" -> AddToAlbumSheet(vm, onDismiss = { sheet = null }, onNewAlbum = { deviceNaming = true }) { vm.gallery.importDeviceSelected(it) }
+                "deviceImport" -> DeviceImportSheet(onDismiss = { sheet = null }, onLibrary = { vm.gallery.importDeviceSelected() }, onAlbum = { sheet = "deviceAlbum" })
                 "deviceFilter" -> DeviceFilterSheet(vm) { sheet = null }
                 "deviceGrid" -> DeviceGridSheet(vm) { sheet = null }
                 "deviceFolders" -> FolderTray(vm, pickers, onDismiss = { sheet = null }, onMoreAccess = askMore)
@@ -329,15 +333,15 @@ fun LibraryScreen(vm: AppViewModel, snackbar: SnackbarHostState, list: LazyListS
         }
     }
     if (naming) {
-        NameDialog("New album", "Create", onDismiss = { naming = false }) { name ->
+        NameDialog(stringResource(R.string.library_new_album), stringResource(R.string.library_create), onDismiss = { naming = false }) { name ->
             naming = false
             vm.createAlbum(name)
         }
     }
     if (deviceNaming) {
-        NameDialog("New album", "Import", onDismiss = { deviceNaming = false }) { name ->
+        NameDialog(stringResource(R.string.library_new_album), stringResource(R.string.library_import), onDismiss = { deviceNaming = false }) { name ->
             deviceNaming = false
-            vm.importDeviceSelectedToNewAlbum(name)
+            vm.gallery.importDeviceSelectedToNewAlbum(name)
         }
     }
     DuplicateDialog(vm)
@@ -359,10 +363,10 @@ private fun LibraryTopBar(onMenu: () -> Unit, onSearch: (() -> Unit)?, onMore: (
     Column(Modifier.fillMaxWidth().background(Lc.bar)) {
         StatusStrip()
         Row(Modifier.fillMaxWidth().windowInsetsPadding(sides).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            BarButton(MdIcon.Menu, "Menu", size = 48.dp, tint = Lc.text, onClick = onMenu)
+            BarButton(MdIcon.Menu, stringResource(R.string.library_menu), size = 48.dp, tint = Lc.text, onClick = onMenu)
             Spacer(Modifier.weight(1f))
-            onSearch?.let { BarButton(MdIcon.Search, "Search", size = 48.dp, tint = Lc.text, onClick = it) }
-            BarButton(MdIcon.MoreVert, if (onSearch == null) "Grid settings" else "More options", size = 48.dp, tint = Lc.text, onClick = onMore)
+            onSearch?.let { BarButton(MdIcon.Search, stringResource(R.string.library_search), size = 48.dp, tint = Lc.text, onClick = it) }
+            BarButton(MdIcon.MoreVert, if (onSearch == null) stringResource(R.string.library_grid_settings) else stringResource(R.string.library_more_options), size = 48.dp, tint = Lc.text, onClick = onMore)
         }
     }
 }
@@ -401,11 +405,11 @@ private fun SearchPanel(initial: String, wide: Boolean, onSubmit: (String) -> Un
                 Modifier.fillMaxWidth().background(Lc.bar).height(55.5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.offset(x = (-1.1).dp)) { BarButton(MdIcon.ArrowBack, "Close search", size = 48.dp, tint = Lc.text, onClick = onCancel) }
+                Box(Modifier.offset(x = (-1.1).dp)) { BarButton(MdIcon.ArrowBack, stringResource(R.string.library_close_search), size = 48.dp, tint = Lc.text, onClick = onCancel) }
                 Spacer(Modifier.width(15.7.dp))
                 Box(Modifier.weight(1f).padding(end = 16.5.dp).height(42.9.dp)) {
                     Box(Modifier.fillMaxSize().padding(start = 4.9.dp, end = 48.dp), contentAlignment = Alignment.CenterStart) {
-                        if (text.text.isEmpty()) Text("Search", color = searchText, fontFamily = Inter, fontSize = 18.sp)
+                        if (text.text.isEmpty()) Text(stringResource(R.string.library_search), color = searchText, fontFamily = Inter, fontSize = 18.sp)
                         BasicTextField(
                             value = text,
                             onValueChange = { text = it },
@@ -414,12 +418,12 @@ private fun SearchPanel(initial: String, wide: Boolean, onSubmit: (String) -> Un
                             cursorBrush = SolidColor(Lc.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { if (text.text.isBlank()) onCancel() else onSubmit(text.text) }),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Search" },
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus).describedAs(stringResource(R.string.library_search)),
                         )
                     }
                     if (text.text.isNotEmpty()) {
                         Box(Modifier.align(Alignment.CenterEnd)) {
-                            BarButton(MdIcon.Close, "Clear", size = 48.dp, iconSize = 22.5.dp, tint = searchText) { text = TextFieldValue("") }
+                            BarButton(MdIcon.Close, stringResource(R.string.library_clear), size = 48.dp, iconSize = 22.5.dp, tint = searchText) { text = TextFieldValue("") }
                         }
                     }
                     // the blue line under the field
@@ -445,20 +449,20 @@ private fun SearchChips(query: String, onEdit: () -> Unit, onClear: () -> Unit) 
                 .widthIn(max = 380.dp)
                 .clip(RoundedCornerShape(2.5.dp))
                 .border(1.5.dp, chipBorder, RoundedCornerShape(2.5.dp))
-                .clickable(role = Role.Button, onClickLabel = "Edit the search", onClick = onEdit)
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_edit_the_search), onClick = onEdit)
                 .padding(start = 8.5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MdIcon(MdIcon.Search, null, tint = searchText, size = 16.5.dp)
             Spacer(Modifier.width(4.6.dp))
             Text(query, color = searchText, fontFamily = Inter, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Box(Modifier.size(width = 30.dp, height = 34.6.dp).clickable(role = Role.Button, onClickLabel = "Remove the search", onClick = onClear), contentAlignment = Alignment.Center) {
-                MdIcon(MdIcon.Close, "Remove the search", tint = searchText, size = 16.6.dp)
+            Box(Modifier.size(width = 30.dp, height = 34.6.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_remove_the_search), onClick = onClear), contentAlignment = Alignment.Center) {
+                MdIcon(MdIcon.Close, stringResource(R.string.library_remove_the_search), tint = searchText, size = 16.6.dp)
             }
         }
         Spacer(Modifier.weight(1f))
         Box(Modifier.padding(top = 16.dp, end = 2.3.dp)) {
-            BarButton(MdIcon.Close, "Leave the search", size = 48.dp, iconSize = 19.dp, tint = Lc.text, onClick = onClear)
+            BarButton(MdIcon.Close, stringResource(R.string.library_leave_the_search), size = 48.dp, iconSize = 19.dp, tint = Lc.text, onClick = onClear)
         }
     }
 }
@@ -476,14 +480,13 @@ private fun SelectBar(vm: AppViewModel) {
 private fun SelectBarRow(vm: AppViewModel, modifier: Modifier = Modifier) {
     run {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BarButton(MdIcon.Close, "Done selecting", size = 48.dp, tint = Lc.text) { vm.endSelecting() }
+            BarButton(MdIcon.Close, stringResource(R.string.library_done_selecting), size = 48.dp, tint = Lc.text) { vm.endSelecting() }
             // on the Gallery tab, the gallery's own choice
             val device = vm.homeTab == "device"
             Text(
-                when (val n = if (device) vm.deviceSelected.size else vm.selected.size) {
-                    0 -> vm.addTarget?.let { "Add to ${it.name}" } ?: if (device) "Select items" else "Select photos"
-                    1 -> "1 selected"
-                    else -> "$n selected"
+                when (val n = if (device) vm.gallery.deviceSelected.size else vm.selected.size) {
+                    0 -> vm.addTarget?.let { stringResource(R.string.library_add_to_named, it.name) } ?: if (device) stringResource(R.string.library_select_items) else stringResource(R.string.library_select_photos)
+                    else -> pluralStringResource(R.plurals.library_selected_count, n, n)
                 },
                 color = Lc.text,
                 fontFamily = Inter,
@@ -499,28 +502,28 @@ private fun SelectBarRow(vm: AppViewModel, modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MdIcon(MdIcon.Check, null, tint = if (vm.selected.isNotEmpty()) Lc.selected else Lc.textDisabled, size = 20.dp)
-                    Text("ADD", color = if (vm.selected.isNotEmpty()) Lc.selected else Lc.textDisabled, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.library_add), color = if (vm.selected.isNotEmpty()) Lc.selected else Lc.textDisabled, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.padding(start = 6.dp))
                 }
             } else if (device) {
                 // the Gallery's, as the reference's: an overflow with Select All and Select None
                 var open by remember { mutableStateOf(false) }
                 Box {
-                    BarButton(MdIcon.MoreVert, "More options", size = 48.dp, tint = Lc.text) { open = true }
+                    BarButton(MdIcon.MoreVert, stringResource(R.string.library_more_options), size = 48.dp, tint = Lc.text) { open = true }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Lc.bottomBar) {
-                        MenuItem("Select All") {
+                        MenuItem(stringResource(R.string.library_select_all_titlecase)) {
                             open = false
-                            vm.selectAllDevice()
+                            vm.gallery.selectAllDevice()
                         }
-                        MenuItem("Select None") {
+                        MenuItem(stringResource(R.string.library_select_none_titlecase)) {
                             open = false
-                            vm.selectNoDevice()
+                            vm.gallery.selectNoDevice()
                         }
                     }
                 }
             } else {
                 val all = vm.selected.size == vm.photos.size && vm.photos.isNotEmpty()
                 Text(
-                    if (all) "Select none" else "Select all",
+                    if (all) stringResource(R.string.library_select_none) else stringResource(R.string.library_select_all),
                     color = Lc.selected,
                     fontFamily = Inter,
                     fontSize = 15.sp,
@@ -544,21 +547,21 @@ private fun SelectActions(vm: AppViewModel, onSheet: (String) -> Unit, onDeviceD
         // the Gallery tab, as the reference's: share the photos as they are, import them (asking
         // where to once the library has albums), delete them from the phone
         if (vm.homeTab == "device") {
-            val chosen = vm.deviceSelected.isNotEmpty()
-            ActionButton(LcIcon.Share, "Share", chosen) { vm.shareDeviceSelected() }
-            ActionButton(LcIcon.Import, "Import", chosen && !vm.importing) { if (vm.importAsksAlbum) onSheet("deviceImport") else vm.importDeviceSelected() }
-            ActionButton(LcIcon.Trash, "Delete", chosen, onDeviceDelete)
+            val chosen = vm.gallery.deviceSelected.isNotEmpty()
+            ActionButton(LcIcon.Share, stringResource(R.string.library_share), chosen) { vm.gallery.shareDeviceSelected() }
+            ActionButton(LcIcon.Import, stringResource(R.string.library_import), chosen && !vm.importing) { if (vm.importAsksAlbum) onSheet("deviceImport") else vm.gallery.importDeviceSelected() }
+            ActionButton(LcIcon.Trash, stringResource(R.string.common_delete), chosen, onDeviceDelete)
             return@Row
         }
         if (vm.view.kind == "deleted") {
-            ActionButton(LcIcon.Undo, "Restore", any) { vm.restoreSelected() }
-            ActionButton(LcIcon.Trash, "Delete", any) { vm.deleteSelectedPermanently() }
+            ActionButton(LcIcon.Undo, stringResource(R.string.library_restore), any) { vm.restoreSelected() }
+            ActionButton(LcIcon.Trash, stringResource(R.string.common_delete), any) { vm.deleteSelectedPermanently() }
         } else {
-            ActionButton(LcIcon.Share, if (vm.sharingSelected) "Sharing…" else "Share", any && !vm.sharingSelected) { vm.shareSelected() }
-            ActionButton(LcIcon.Photos, "Add to", any) { onSheet("album") }
+            ActionButton(LcIcon.Share, if (vm.sharingSelected) stringResource(R.string.library_sharing_more) else stringResource(R.string.library_share), any && !vm.sharingSelected) { vm.shareSelected() }
+            ActionButton(LcIcon.Photos, stringResource(R.string.library_add_to), any) { onSheet("album") }
             // in an album, as the reference's: asked whether out of the album or to Deleted; elsewhere, to Deleted
-            ActionButton(LcIcon.Trash, "Delete", any) { if (vm.inPlainAlbum()) onSheet("albumRemove") else vm.deleteSelected() }
-            ActionButton(LcIcon.More, "More", true) { onSheet("select") }
+            ActionButton(LcIcon.Trash, stringResource(R.string.common_delete), any) { if (vm.inPlainAlbum()) onSheet("albumRemove") else vm.deleteSelected() }
+            ActionButton(LcIcon.More, stringResource(R.string.library_more), true) { onSheet("select") }
         }
     }
 }
@@ -599,7 +602,7 @@ private fun LibraryHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    vm.view.name,
+                    vm.view.shownName(),
                     color = Lc.text,
                     fontFamily = Inter,
                     fontWeight = FontWeight.Bold,
@@ -615,7 +618,7 @@ private fun LibraryHeader(
             }
             if (results != null) {
                 Text(
-                    if (results == 1) "1 result" else "$results results",
+                    pluralStringResource(R.plurals.library_results, results, results),
                     color = Lc.text,
                     fontFamily = Inter,
                     fontSize = 11.sp,
@@ -626,10 +629,10 @@ private fun LibraryHeader(
         }
         Row(Modifier.padding(top = if (tall) 16.2.dp else 0.dp, end = if (wide) 0.8.dp else 0.dp)) {
             Box(Modifier.anchor("filter", anchors)) {
-                BarButton(MdIcon.FilterAlt, if (vm.filter.narrowed) "Filter (on)" else "Filter", size = 48.dp, tint = if (vm.filter.narrowed) Lc.selected else Lc.text, onClick = onFilter)
+                BarButton(MdIcon.FilterAlt, if (vm.filter.narrowed) stringResource(R.string.library_filter_on) else stringResource(R.string.library_filter), size = 48.dp, tint = if (vm.filter.narrowed) Lc.selected else Lc.text, onClick = onFilter)
             }
             Box(Modifier.anchor("sort", anchors)) {
-                BarButton(LcIcon.Sort, "Sort", size = 48.dp, tint = Lc.text, active = wide && sheet == "sort", onClick = onSort)
+                BarButton(LcIcon.Sort, stringResource(R.string.library_sort), size = 48.dp, tint = Lc.text, active = wide && sheet == "sort", onClick = onSort)
             }
         }
     }
@@ -639,7 +642,8 @@ private fun LibraryHeader(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PhotoGrid(vm: AppViewModel, list: LazyListState) {
-    val segs = remember(vm.photos, vm.sortKey, vm.segmentBy) { segments(vm.photos, vm.sortKey, vm.segmentBy) }
+    val unknownDate = stringResource(R.string.library_unknown_date)
+    val segs = remember(vm.photos, vm.sortKey, vm.segmentBy, unknownDate) { segments(vm.photos, vm.sortKey, vm.segmentBy, unknownDate) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideways = maxWidth > maxHeight
         // as the reference: 3.9 dp gaps and left margin, 7.8 dp at the right
@@ -750,15 +754,15 @@ private fun PhotoCell(photo: PhotoInfo, vm: AppViewModel, modifier: Modifier) {
                     .border(1.5.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                if (selected) LcIcon(LcIcon.Check, "Selected", tint = Color.White, size = 16.dp)
+                if (selected) LcIcon(LcIcon.Check, stringResource(R.string.common_selected), tint = Color.White, size = 16.dp)
             }
         }
         if (!vm.showBadges) return@Box
         if (photo.flag == PhotoFlag.REJECT) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
         Row(Modifier.align(Alignment.BottomEnd).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (photo.flag == PhotoFlag.PICK) Badge(LcIcon.FlagPick, "Pick")
-            if (photo.flag == PhotoFlag.REJECT) Badge(LcIcon.FlagReject, "Reject")
-            if (photo.edited) Badge(LcIcon.Edited, "Edited")
+            if (photo.flag == PhotoFlag.PICK) Badge(LcIcon.FlagPick, stringResource(R.string.library_pick))
+            if (photo.flag == PhotoFlag.REJECT) Badge(LcIcon.FlagReject, stringResource(R.string.library_reject))
+            if (photo.edited) Badge(LcIcon.Edited, stringResource(R.string.library_edited))
         }
         if (photo.rating > 0u) {
             Row(Modifier.align(Alignment.BottomStart).padding(4.dp).background(scrim, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 2.dp)) {
@@ -785,9 +789,9 @@ private fun AddButton(onPickPhotos: () -> Unit, onCamera: () -> Unit, modifier: 
             .background(Lc.primary),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PillButton(LcIcon.AddPhoto, "Add photos", 25.dp, onPickPhotos)
+        PillButton(LcIcon.AddPhoto, stringResource(R.string.library_add_photos), 25.dp, onPickPhotos)
         Box(Modifier.width(1.dp).height(24.dp).background(Color(0xFF3892F3)))
-        PillButton(MdIcon.PhotoCamera, "Take a photo", 28.dp, onCamera)
+        PillButton(MdIcon.PhotoCamera, stringResource(R.string.library_take_a_photo), 28.dp, onCamera)
     }
 }
 
@@ -805,13 +809,13 @@ private fun PillButton(icon: Glyph, description: String, size: Dp, onClick: () -
 @Composable
 private fun EmptyLibrary(vm: AppViewModel, modifier: Modifier = Modifier) {
     val (title, hint) = when {
-        vm.filter.active -> "No photos match the filter." to "Change or clear it with the filter button above."
-        vm.view.kind == "deleted" -> "Nothing in Deleted." to "Photos you remove wait here until you delete them for good."
-        vm.view.kind == "album" -> "This album is empty." to "Select photos (⋮ › Select), then add them to the album."
-        vm.view.kind == "edited" -> "No edited photos yet." to "Photos you edit appear here."
-        vm.view.kind == "unedited" -> "Every photo is edited." to "Photos without edits appear here."
-        vm.view.kind == "recentlyAdded" -> "Nothing added lately." to "Photos added in the last 30 days appear here."
-        else -> "No photos in LightCraft yet." to "Add photos from your phone to start editing."
+        vm.filter.active -> stringResource(R.string.library_no_photos_match_the_filter) to stringResource(R.string.library_change_or_clear_it_with_the_filter)
+        vm.view.kind == "deleted" -> stringResource(R.string.library_nothing_in_deleted) to stringResource(R.string.library_photos_you_remove_wait_here_until_you)
+        vm.view.kind == "album" -> stringResource(R.string.library_this_album_is_empty) to stringResource(R.string.library_select_photos_select_then_add_them_to)
+        vm.view.kind == "edited" -> stringResource(R.string.library_no_edited_photos_yet) to stringResource(R.string.library_photos_you_edit_appear_here)
+        vm.view.kind == "unedited" -> stringResource(R.string.library_every_photo_is_edited) to stringResource(R.string.library_photos_without_edits_appear_here)
+        vm.view.kind == "recentlyAdded" -> stringResource(R.string.library_nothing_added_lately) to stringResource(R.string.library_photos_added_in_the_last_30_days)
+        else -> stringResource(R.string.library_no_photos_in_lightcraft_yet) to stringResource(R.string.library_add_photos_from_your_phone_to_start)
     }
     // the reference's sizes: a picture about 100 dp wide, the title 80 dp under its middle, the hint 37 dp under that
     Column(modifier.padding(start = 32.dp, end = 32.dp, bottom = 9.4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -903,7 +907,7 @@ private fun WideHome(
             // the rail: the menu on the bar's line, the tabs in the middle of the height
             Box(Modifier.width(Wide.rail).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars)) {
                 Box(Modifier.fillMaxWidth().height(Wide.bar), contentAlignment = Alignment.Center) {
-                    if (!vm.selecting) BarButton(MdIcon.Menu, "Menu", size = 48.dp, tint = Lc.text, onClick = onMenu)
+                    if (!vm.selecting) BarButton(MdIcon.Menu, stringResource(R.string.library_menu), size = 48.dp, tint = Lc.text, onClick = onMenu)
                 }
                 HomeRail(vm.homeTab, onTab, Modifier.align(Alignment.Center))
             }
@@ -915,9 +919,9 @@ private fun WideHome(
                     } else {
                         Row(Modifier.align(Alignment.CenterEnd).padding(end = 1.dp)) {
                             // the Gallery tab has no search; its ⋮ is Grid Settings
-                            if (!device) BarButton(MdIcon.Search, "Search", size = 48.dp, tint = Lc.text, onClick = onSearch)
+                            if (!device) BarButton(MdIcon.Search, stringResource(R.string.library_search), size = 48.dp, tint = Lc.text, onClick = onSearch)
                             Box(Modifier.anchor("more", anchors)) {
-                                BarButton(MdIcon.MoreVert, if (device) "Grid settings" else "More options", size = 48.dp, tint = Lc.text, active = sheet == "more" || sheet == "deviceGrid") {
+                                BarButton(MdIcon.MoreVert, if (device) stringResource(R.string.library_grid_settings) else stringResource(R.string.library_more_options), size = 48.dp, tint = Lc.text, active = sheet == "more" || sheet == "deviceGrid") {
                                     onSheet(if (device) "deviceGrid" else "more")
                                 }
                             }
@@ -928,7 +932,7 @@ private fun WideHome(
                     // the library's albums or (as the reference's) the phone's folders beside the photos
                     val pane = Modifier.width(Wide.albums).fillMaxHeight().clip(RoundedCornerShape(topStart = Wide.radius)).background(Lc.canvas)
                     if (device) {
-                        if (vm.deviceAccess != DeviceAccess.NONE) {
+                        if (vm.gallery.deviceAccess != DeviceAccess.NONE) {
                             folderPane(pane)
                             Spacer(Modifier.width(Wide.gap))
                         }
@@ -936,7 +940,7 @@ private fun WideHome(
                         AlbumPane(vm, onNewAlbum, pane)
                         Spacer(Modifier.width(Wide.gap))
                     }
-                    val alone = device && vm.deviceAccess == DeviceAccess.NONE
+                    val alone = device && vm.gallery.deviceAccess == DeviceAccess.NONE
                     Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(topStart = if (alone) Wide.radius else 0.dp, topEnd = Wide.radius)).background(Lc.canvas)) {
                         Column(Modifier.fillMaxSize()) {
                             if (query.isNotBlank() && !vm.selecting) SearchChips(query, onEdit = onEditSearch, onClear = onClearSearch)

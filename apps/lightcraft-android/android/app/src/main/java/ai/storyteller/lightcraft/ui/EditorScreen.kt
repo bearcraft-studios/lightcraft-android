@@ -505,7 +505,7 @@ private fun BottomArea(vm: AppViewModel, ed: EditorState, onRows: (Int) -> Unit)
                 },
             ) {
                 when {
-                    ed.tool == MainTool.CROP -> ModeBar("Crop", onCancel = vm::cancelCrop, onApply = vm::applyCrop)
+                    ed.tool == MainTool.CROP -> ModeBar("Crop", onCancel = vm.cropping::cancelCrop, onApply = vm.cropping::applyCrop)
                     profiles -> ModeBar("Profiles", onCancel = vm::cancelProfiles, onApply = vm::applyProfiles)
                     else -> {
                         when (ed.tool) {
@@ -516,7 +516,7 @@ private fun BottomArea(vm: AppViewModel, ed: EditorState, onRows: (Int) -> Unit)
                         }
                         // with a mask (or changes to discard), Masking is a mode: its Cancel and Apply where the tools were (the reference's)
                         if (ed.maskingMode) {
-                            ModeBar("Masking", onCancel = vm::cancelMasking, onApply = vm::applyMasking)
+                            ModeBar("Masking", onCancel = vm.masking::cancelMasking, onApply = vm.masking::applyMasking)
                         } else {
                             ToolRow(vm, ed)
                         }
@@ -545,7 +545,7 @@ private fun SideArea(vm: AppViewModel, ed: EditorState) {
         when {
             ed.tool == MainTool.CROP -> Row(panel) {
                 CropSheet(vm, ed, Modifier.weight(1f).fillMaxHeight())
-                ModeStrip(onCancel = vm::cancelCrop, onApply = vm::applyCrop)
+                ModeStrip(onCancel = vm.cropping::cancelCrop, onApply = vm.cropping::applyCrop)
             }
             ed.tool == MainTool.REMOVE -> RemoveSheet(vm, ed, panel)
             profiles -> Row(panel) {
@@ -565,7 +565,7 @@ private fun SideArea(vm: AppViewModel, ed: EditorState) {
             Column(Modifier.padding(start = 2.dp).width(53.5.dp).fillMaxHeight()) {
                 MaskSection.entries.forEach { s ->
                     ToolButton(s.icon, s.label, showLabel = true, selected = ed.maskSection == s.name.lowercase(), column = true, modifier = Modifier.size(width = 53.5.dp, height = 68.1.dp)) {
-                        vm.selectMaskSection(s.name.lowercase())
+                        vm.masking.selectMaskSection(s.name.lowercase())
                     }
                 }
             }
@@ -604,7 +604,7 @@ private fun SideArea(vm: AppViewModel, ed: EditorState) {
             }
         }
         if (masking) {
-            ModeStrip(onCancel = vm::cancelMasking, onApply = vm::applyMasking)
+            ModeStrip(onCancel = vm.masking::cancelMasking, onApply = vm.masking::applyMasking)
             return@Row
         }
         val labels = ed.tool == null
@@ -702,7 +702,7 @@ private fun TopBarButtons(vm: AppViewModel, ed: EditorState, onCreatePreset: () 
                 }
                 BarButton(MdIcon.HelpOutline, "Help", size = 40.dp, tint = Lc.barIcon) { help() }
                 Spacer(Modifier.width(7.7.dp))
-                BarButton(LcIcon.MaskOverlay, if (ed.showMaskOverlay) "Hide mask" else "Show mask", size = 40.dp, tint = if (ed.showMaskOverlay) Lc.barIconOn else Lc.barIcon, onClick = vm::toggleMaskOverlay)
+                BarButton(LcIcon.MaskOverlay, if (ed.showMaskOverlay) "Hide mask" else "Show mask", size = 40.dp, tint = if (ed.showMaskOverlay) Lc.barIconOn else Lc.barIcon, onClick = vm.masking::toggleMaskOverlay)
                 Spacer(Modifier.width(3.9.dp))
                 BarButton(MdIcon.MoreVert, "More options", size = 40.dp, tint = Lc.barIcon) { ed.maskOptions = true }
                 return@Row
@@ -723,7 +723,7 @@ private fun TopBarButtons(vm: AppViewModel, ed: EditorState, onCreatePreset: () 
                 Spacer(Modifier.width(7.7.dp))
                 // Masking: show the mask over the photo (between share and save, as in the reference)
                 if (ed.tool == MainTool.MASKING) {
-                    BarButton(LcIcon.MaskOverlay, if (ed.showMaskOverlay) "Hide mask" else "Show mask", size = 40.dp, tint = if (ed.showMaskOverlay) Lc.barIconOn else Lc.barIcon, onClick = vm::toggleMaskOverlay)
+                    BarButton(LcIcon.MaskOverlay, if (ed.showMaskOverlay) "Hide mask" else "Show mask", size = 40.dp, tint = if (ed.showMaskOverlay) Lc.barIconOn else Lc.barIcon, onClick = vm.masking::toggleMaskOverlay)
                     Spacer(Modifier.width(7.7.dp))
                 }
                 BarButton(LcIcon.Download, "Save copy to device", size = 40.dp, tint = Lc.barIcon) { onExport(false) }
@@ -782,7 +782,7 @@ private fun TopBarButtons(vm: AppViewModel, ed: EditorState, onCreatePreset: () 
                     if (inLibrary && vm.photos.any { it.id == ed.photoId }) {
                         LcMenuItem(LcIcon.Play, "Start Slideshow") {
                             more = false
-                            vm.startSlideshow(ed.photoId)
+                            vm.slides.startSlideshow(ed.photoId)
                         }
                     }
                     LcMenuItem(MdIcon.HelpOutline, "Help") {
@@ -858,9 +858,9 @@ private fun UndoButton(vm: AppViewModel, ed: EditorState) {
                     // the open tool's own reset
                     val toolReset = when {
                         ed.tool == MainTool.CROP && ed.cropTab == "geometry" -> "Reset Geometry" to { vm.resetSectionNamed("geometry") }
-                        ed.tool == MainTool.CROP -> "Reset Crop" to { vm.cropCommand("crop.reset") }
-                        ed.tool == MainTool.MASKING && ed.masks.isNotEmpty() -> "Reset Masking" to { vm.deleteAllMasks() }
-                        ed.tool == MainTool.REMOVE && ed.spots.isNotEmpty() -> "Reset Remove" to { vm.deleteAllSpots() }
+                        ed.tool == MainTool.CROP -> "Reset Crop" to { vm.cropping.cropCommand("crop.reset") }
+                        ed.tool == MainTool.MASKING && ed.masks.isNotEmpty() -> "Reset Masking" to { vm.masking.deleteAllMasks() }
+                        ed.tool == MainTool.REMOVE && ed.spots.isNotEmpty() -> "Reset Remove" to { vm.spots.deleteAllSpots() }
                         else -> null
                     }
                     toolReset?.let { (label, run) ->
@@ -1119,7 +1119,7 @@ private fun MaskSectionRow(vm: AppViewModel, ed: EditorState) {
     val on = ed.selectedMask != null
     Row(Modifier.fillMaxWidth().height(68.1.dp).alpha(if (on) 1f else 0.3f), horizontalArrangement = Arrangement.Center) {
         MaskSection.entries.forEach { s ->
-            ToolButton(s.icon, s.label, showLabel = true, selected = ed.maskSection == s.name.lowercase(), enabled = on) { vm.selectMaskSection(s.name.lowercase()) }
+            ToolButton(s.icon, s.label, showLabel = true, selected = ed.maskSection == s.name.lowercase(), enabled = on) { vm.masking.selectMaskSection(s.name.lowercase()) }
         }
     }
 }
@@ -1182,7 +1182,7 @@ private fun DiscardMaskingDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(41.4.dp))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(15.6.dp)) {
                 DialogPill("Keep editing", Color(0xFFB0B0B0), onClick = onDismiss)
-                DialogPill("Discard changes", Color(0xFFEC5B62), onClick = vm::discardMaskingChanges)
+                DialogPill("Discard changes", Color(0xFFEC5B62), onClick = vm.masking::discardMaskingChanges)
             }
         }
     }
@@ -1271,7 +1271,7 @@ private fun PhotoView(vm: AppViewModel, ed: EditorState, modifier: Modifier, sid
     // once a zoom or a move settles, the part on screen is rendered sharp
     LaunchedEffect(ed.photoId, zoom, offset) {
         delay(250)
-        vm.onViewMoved(zoom, offset)
+        vm.renderer.onViewMoved(zoom, offset)
     }
     // the neighbours a swipe brings in, shown from their thumbnails until they're open
     val next = remember(ed.photoId, vm.photos) { vm.neighbourInfo(1) }
@@ -1284,7 +1284,7 @@ private fun PhotoView(vm: AppViewModel, ed: EditorState, modifier: Modifier, sid
             // zoomed in, the photo runs on under the status bar, the top bar and round the tools, as the
             // reference's does (issue 5); fitted, it stays in its room
             .then(if (zoom <= 1f) Modifier.clipToBounds() else Modifier)
-            .onSizeChanged { vm.onViewport(it) }
+            .onSizeChanged { vm.renderer.onViewport(it) }
             .pointerInput(ed.photoId, freeScroll) {
                 if (!freeScroll) return@pointerInput
                 fun clamp(o: Offset, z: Float): Offset {
@@ -1351,11 +1351,11 @@ private fun PhotoView(vm: AppViewModel, ed: EditorState, modifier: Modifier, sid
                     }
                     if (onButton && lifted != false) return@awaitEachGesture
                     if (lifted == null) {
-                        vm.showBefore(true)
+                        vm.renderer.showBefore(true)
                         do {
                             val ev = awaitPointerEvent()
                         } while (ev.changes.any { it.pressed })
-                        vm.showBefore(false)
+                        vm.renderer.showBefore(false)
                         return@awaitEachGesture
                     }
                     if (lifted) {
@@ -1537,7 +1537,7 @@ private fun PhotoView(vm: AppViewModel, ed: EditorState, modifier: Modifier, sid
         }
         // Guided Upright: its guides on the photo without its crop, and a finger to draw more
         if (ed.tool == MainTool.CROP && ed.cropTab == "geometry" && ed.state?.upright == "guided" && ed.showingCropView && image != null) {
-            LaunchedEffect(ed.photoId) { vm.refreshGuides() }
+            LaunchedEffect(ed.photoId) { vm.cropping.refreshGuides() }
             GuidesOverlay(vm, ed, IntSize(image.width, image.height), Modifier.fillMaxSize())
         }
         val curve = ed.curve

@@ -151,7 +151,7 @@ fun RemoveOverlay(vm: AppViewModel, ed: EditorState, geometry: ViewGeometry, ima
                     null -> {
                         // held on a spot: it's picked and its menu opens; elsewhere nothing
                         if (hit >= 0) {
-                            vm.selectSpot(hit)
+                            vm.spots.selectSpot(hit)
                             ed.spotMenu = true
                         }
                         do {
@@ -162,8 +162,8 @@ fun RemoveOverlay(vm: AppViewModel, ed: EditorState, geometry: ViewGeometry, ima
                     "tap" -> when {
                         // the picked spot again: its menu
                         hit >= 0 && hit == sel?.first -> ed.spotMenu = true
-                        hit >= 0 -> vm.selectSpot(hit)
-                        else -> vm.addSpot(listOf(map.photo(down.position)))
+                        hit >= 0 -> vm.spots.selectSpot(hit)
+                        else -> vm.spots.addSpot(listOf(map.photo(down.position)))
                     }
                     else -> if (grab != null) {
                         // the picked spot or its source follows the finger; let go, it stays there (one step)
@@ -180,7 +180,7 @@ fun RemoveOverlay(vm: AppViewModel, ed: EditorState, geometry: ViewGeometry, ima
                         }
                         val (x0, y0) = map.photo(down.position)
                         val (x1, y1) = map.photo(last)
-                        if (grab == "spot") vm.moveSpot(x1 - x0, y1 - y0) else vm.moveSpotSource(x1 - x0, y1 - y0)
+                        if (grab == "spot") vm.spots.moveSpot(x1 - x0, y1 - y0) else vm.spots.moveSpotSource(x1 - x0, y1 - y0)
                         dragging = null
                         dragBy = Offset.Zero
                     } else {
@@ -202,7 +202,7 @@ fun RemoveOverlay(vm: AppViewModel, ed: EditorState, geometry: ViewGeometry, ima
                             c.consume()
                         }
                         stroke = emptyList()
-                        vm.addSpot(path.map { map.photo(it) })
+                        vm.spots.addSpot(path.map { map.photo(it) })
                     }
                 }
             }
@@ -276,13 +276,13 @@ fun SpotMenuSheet(vm: AppViewModel, ed: EditorState, onDismiss: () -> Unit) {
         removeModes.forEach { (id, label, icon) ->
             SpotMenuRow(icon, label, checked = spot?.mode == id) {
                 onDismiss()
-                vm.setRemoveMode(id)
+                vm.spots.setRemoveMode(id)
             }
         }
         if (spot != null && spot.mode != "remove") {
             SpotMenuRow(MdIcon.RotateRight, "New source") {
                 onDismiss()
-                vm.newSpotSource()
+                vm.spots.newSpotSource()
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -330,20 +330,20 @@ fun RemoveSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
                             LcIcon(LcIcon.Back, null, tint = Lc.panelText, size = 22.dp, weight = 1.2f)
                         }
                         Text("Refine", color = Lc.panelText, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        if (selected != null) PanelButton("Delete", LcIcon.Trash) { vm.deleteSpot() }
+                        if (selected != null) PanelButton("Delete", LcIcon.Trash) { vm.spots.deleteSpot() }
                     }
                 }
                 item(key = "size") {
                     val c = brushControl("brush.size", "Size", 2.0, 100.0, 25.0, size)
-                    DevelopSlider(c, onChange = { vm.setBrush(size = (it / 1000).toFloat()) }, onFinished = { vm.brushDone() }, onReset = { vm.setBrush(size = 0.025f); vm.brushDone() })
+                    DevelopSlider(c, onChange = { vm.spots.setBrush(size = (it / 1000).toFloat()) }, onFinished = { vm.spots.brushDone() }, onReset = { vm.spots.setBrush(size = 0.025f); vm.spots.brushDone() })
                 }
                 item(key = "feather") {
                     val c = brushControl("brush.feather", "Feather", 0.0, 100.0, 50.0, feather)
-                    DevelopSlider(c, onChange = { vm.setBrush(feather = it.toFloat()) }, onFinished = { vm.brushDone() }, onReset = { vm.setBrush(feather = 50f); vm.brushDone() })
+                    DevelopSlider(c, onChange = { vm.spots.setBrush(feather = it.toFloat()) }, onFinished = { vm.spots.brushDone() }, onReset = { vm.spots.setBrush(feather = 50f); vm.spots.brushDone() })
                 }
                 item(key = "opacity") {
                     val c = brushControl("brush.opacity", "Opacity", 1.0, 100.0, 100.0, opacity)
-                    DevelopSlider(c, onChange = { vm.setBrush(opacity = it.toFloat()) }, onFinished = { vm.brushDone() }, onReset = { vm.setBrush(opacity = 100f); vm.brushDone() })
+                    DevelopSlider(c, onChange = { vm.spots.setBrush(opacity = it.toFloat()) }, onFinished = { vm.spots.brushDone() }, onReset = { vm.spots.setBrush(opacity = 100f); vm.spots.brushDone() })
                 }
             }
             return@Column
@@ -356,20 +356,20 @@ fun RemoveSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
                 val slider = @Composable { m: Modifier ->
                     DevelopSlider(
                         c,
-                        onChange = { vm.setBrush(size = (it / 1000).toFloat()) },
-                        onFinished = { vm.brushDone() },
-                        onReset = { vm.setBrush(size = 0.025f); vm.brushDone() },
+                        onChange = { vm.spots.setBrush(size = (it / 1000).toFloat()) },
+                        onFinished = { vm.spots.brushDone() },
+                        onReset = { vm.spots.setBrush(size = 0.025f); vm.spots.brushDone() },
                         modifier = m,
                     )
                 }
                 if (sideways) {
                     Column(Modifier.fillMaxWidth()) {
-                        RemoveModeButton(mode, pill = true, modifier = Modifier.padding(start = 20.dp)) { vm.setRemoveMode(it) }
+                        RemoveModeButton(mode, pill = true, modifier = Modifier.padding(start = 20.dp)) { vm.spots.setRemoveMode(it) }
                         slider(Modifier.padding(top = 12.dp))
                     }
                 } else {
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp)) {
-                        RemoveModeButton(mode) { vm.setRemoveMode(it) }
+                        RemoveModeButton(mode) { vm.spots.setRemoveMode(it) }
                         slider(Modifier.weight(1f).padding(start = 4.dp))
                     }
                 }

@@ -269,7 +269,7 @@ fun CropStage(vm: AppViewModel, ed: EditorState, frame: CropFrame, image: ImageB
                                 moved = true
                                 if (handle >= 0) {
                                     if (handle != CROP_MOVE) held = v
-                                    vm.beginCropDrag()
+                                    vm.cropping.beginCropDrag()
                                 } else {
                                     turning = true
                                 }
@@ -286,7 +286,7 @@ fun CropStage(vm: AppViewModel, ed: EditorState, frame: CropFrame, image: ImageB
                                 }
                                 next?.let {
                                     setLiveRect(it)
-                                    vm.dragCrop(it)
+                                    vm.cropping.dragCrop(it)
                                 }
                             } else {
                                 val a1 = atan2(change.position.y - v.centre.y, change.position.x - v.centre.x)
@@ -298,7 +298,7 @@ fun CropStage(vm: AppViewModel, ed: EditorState, frame: CropFrame, image: ImageB
                         }
                         touching = false
                         if (moved) {
-                            if (handle >= 0) vm.endCropDrag() else vm.onControlChangeFinished()
+                            if (handle >= 0) vm.cropping.endCropDrag() else vm.onControlChangeFinished()
                             turning = false
                             // ease from the held view to the new fit
                             if (held != null) {
@@ -312,7 +312,7 @@ fun CropStage(vm: AppViewModel, ed: EditorState, frame: CropFrame, image: ImageB
                             }
                         } else {
                             val now = System.currentTimeMillis()
-                            if (now - lastTap < 300) vm.cropCommand("crop.reset") else lastTap = now
+                            if (now - lastTap < 300) vm.cropping.cropCommand("crop.reset") else lastTap = now
                         }
                     }
                 },
@@ -439,10 +439,10 @@ private fun BoxScope.CropButtons(vm: AppViewModel, ed: EditorState, frame: CropF
             .padding(start = 16.dp, bottom = 16.5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RoundButton(LcIcon.SwapAspect, "Swap aspect") { vm.cropCommand("crop.rotateAspect") }
+        RoundButton(LcIcon.SwapAspect, "Swap aspect") { vm.cropping.cropCommand("crop.rotateAspect") }
         RoundButton(if (locked) LcIcon.Lock else LcIcon.Unlock, if (locked) "Aspect locked" else "Aspect unlocked") {
             // lock the crop's present shape, where it is (the reference's): "original" would refit it
-            vm.setCropAspect(if (locked) "free" else "current")
+            vm.cropping.setCropAspect(if (locked) "free" else "current")
         }
     }
     Column(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.5.dp), horizontalAlignment = Alignment.End) {
@@ -454,20 +454,20 @@ private fun BoxScope.CropButtons(vm: AppViewModel, ed: EditorState, frame: CropF
             Column(Modifier.padding(bottom = 24.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CropPill(LcIcon.FixAngle, "Straighten") {
                     more = false
-                    vm.cropCommand("crop.autoStraighten")
+                    vm.cropping.cropCommand("crop.autoStraighten")
                 }
                 CropPill(LcIcon.FlipV, "Flip V") {
                     more = false
-                    vm.cropCommand("photo.flipVertical", photo = true)
+                    vm.cropping.cropCommand("photo.flipVertical", photo = true)
                 }
                 CropPill(LcIcon.FlipH, "Flip H") {
                     more = false
-                    vm.cropCommand("photo.flipHorizontal", photo = true)
+                    vm.cropping.cropCommand("photo.flipHorizontal", photo = true)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RoundButton(MdIcon.RotateRight, "Rotate", iconSize = 26.dp) { vm.cropCommand("photo.rotateRight", photo = true) }
+            RoundButton(MdIcon.RotateRight, "Rotate", iconSize = 26.dp) { vm.cropping.cropCommand("photo.rotateRight", photo = true) }
             RoundButton(if (more) MdIcon.MoreVert else MdIcon.MoreHoriz, "More crop options", iconSize = 29.dp, on = more) { more = !more }
         }
     }
@@ -577,7 +577,7 @@ fun aspectName(frame: CropFrame, format: String? = null): String = cropFormat(fr
 @Composable
 fun CropSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
     Column(modifier) {
-        Tabs(listOf("aspect" to "Aspect", "geometry" to "Geometry"), ed.cropTab, bottomPadding = 0.dp, textSize = 16f, tabPad = 38.dp, linePad = 22.dp) { vm.setCropTab(it) }
+        Tabs(listOf("aspect" to "Aspect", "geometry" to "Geometry"), ed.cropTab, bottomPadding = 0.dp, textSize = 16f, tabPad = 38.dp, linePad = 22.dp) { vm.cropping.setCropTab(it) }
         when (ed.cropTab) {
             "geometry" -> CropGeometry(vm, ed)
             else -> CropAspect(vm, ed)
@@ -638,7 +638,7 @@ private fun CropAspect(vm: AppViewModel, ed: EditorState) {
     val upright = frame != null && frame.height > frame.width
     var open by remember { mutableStateOf<String?>(null) }
     val tiles: @Composable () -> Unit = {
-        CropTile("Original", selected = current == "original", onClick = { vm.setCropAspect("original", level = true) }) { LcIcon(LcIcon.Original, null, tint = it, size = 22.dp) }
+        CropTile("Original", selected = current == "original", onClick = { vm.cropping.setCropAspect("original", level = true) }) { LcIcon(LcIcon.Original, null, tint = it, size = 22.dp) }
         Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 40.dp).background(Lc.toolDivider))
         Box {
             CropTile("Ratios", selected = open == "ratios" || ratios.any { ratioId(it) == current }, onClick = { open = "ratios" }) { LcIcon(LcIcon.Ratios, null, tint = it, size = 26.dp) }
@@ -646,7 +646,7 @@ private fun CropAspect(vm: AppViewModel, ed: EditorState) {
                 val items = ratios.map { r -> AspectItem(ratioId(r), ratioName(r, upright), if (upright) r.second else r.first, if (upright) r.first else r.second) }
                 AspectList(items, current, onDismiss = { open = null }) { id ->
                     open = null
-                    vm.setCropAspect(id)
+                    vm.cropping.setCropAspect(id)
                 }
             }
         }
@@ -656,7 +656,7 @@ private fun CropAspect(vm: AppViewModel, ed: EditorState) {
                 if (open == group) {
                     AspectList(formats.map { AspectItem(it.id, it.name, it.w, it.h) }, current, onDismiss = { open = null }) { id ->
                         open = null
-                        formats.firstOrNull { it.id == id }?.let(vm::setCropFormat)
+                        formats.firstOrNull { it.id == id }?.let(vm.cropping::setCropFormat)
                     }
                 }
             }
@@ -771,11 +771,11 @@ private fun CropGeometry(vm: AppViewModel, ed: EditorState) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.8.dp, Alignment.CenterHorizontally)) {
                 listOf(Triple("auto", "Auto", LcIcon.SectionAuto), Triple("level", "Level", LcIcon.Level), Triple("vertical", "Vertical", LcIcon.Vertical), Triple("full", "Full", LcIcon.FullUpright))
                     .forEach { (id, label, icon) ->
-                        SquareTile(icon, label, selected = upright == id) { vm.cropCommand("geometry.upright", JSONObject().put("mode", if (upright == id) "off" else id)) }
+                        SquareTile(icon, label, selected = upright == id) { vm.cropping.cropCommand("geometry.upright", JSONObject().put("mode", if (upright == id) "off" else id)) }
                     }
                 // 24.3 dp from Full: the row's 7.8 dp each side of this
                 Spacer(Modifier.width(8.7.dp))
-                SquareTile(LcIcon.Guided, "Guided", selected = upright == "guided") { vm.setGuided(upright != "guided") }
+                SquareTile(LcIcon.Guided, "Guided", selected = upright == "guided") { vm.cropping.setGuided(upright != "guided") }
             }
         }
         if (upright == "guided") {
@@ -788,11 +788,11 @@ private fun CropGeometry(vm: AppViewModel, ed: EditorState) {
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
                     )
-                    if (ed.guides.isNotEmpty()) PanelButton("Clear", LcIcon.Trash) { vm.clearGuides() }
+                    if (ed.guides.isNotEmpty()) PanelButton("Clear", LcIcon.Trash) { vm.cropping.clearGuides() }
                 }
             }
         }
-        item(key = "constrain") { SwitchRow("Constrain Crop", ed.state?.constrainCrop == true, inset = 32.dp, textSize = 15f) { vm.setConstrainCrop(it) } }
+        item(key = "constrain") { SwitchRow("Constrain Crop", ed.state?.constrainCrop == true, inset = 32.dp, textSize = 15f) { vm.cropping.setConstrainCrop(it) } }
         item(key = "heading") {
             Text("Manual Transforms", color = Lc.panelTextSoft, fontFamily = Inter, fontSize = 15.5.sp, modifier = Modifier.padding(start = 32.dp, top = 6.dp, bottom = 14.dp))
         }
@@ -838,7 +838,7 @@ fun GuidesOverlay(vm: AppViewModel, ed: EditorState, imageSize: IntSize, modifie
                 drawing = null
                 val r = fittedRect(size, imageSize)
                 fun norm(o: Offset) = ((o.x - r.left) / r.width).toDouble() to ((o.y - r.top) / r.height).toDouble()
-                if ((last - down.position).getDistance() > 24.dp.toPx()) vm.addGuide(norm(down.position), norm(last))
+                if ((last - down.position).getDistance() > 24.dp.toPx()) vm.cropping.addGuide(norm(down.position), norm(last))
             }
         },
     ) {

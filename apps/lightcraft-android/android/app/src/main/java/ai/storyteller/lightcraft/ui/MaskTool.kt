@@ -345,7 +345,7 @@ private fun MaskRow(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: Boolea
         else -> 13.dp
     }
     Row(
-        modifier.fillMaxWidth().height(50.dp).clickable(role = Role.Button) { vm.selectMask(m.id) }.padding(start = start),
+        modifier.fillMaxWidth().height(50.dp).clickable(role = Role.Button) { vm.masking.selectMask(m.id) }.padding(start = start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val frame = when {
@@ -366,7 +366,7 @@ private fun MaskRow(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: Boolea
             )
             Box(if (selected) Modifier.offset(x = 5.9.dp) else Modifier) {
                 BarButton(MdIcon.MoreVert, "${m.name} more menu", size = 40.dp, tint = Lc.panelText) {
-                    vm.selectMask(m.id)
+                    vm.masking.selectMask(m.id)
                     menu = true
                 }
                 CalloutMenu(expanded = menu, onDismiss = { menu = false }) {
@@ -381,7 +381,7 @@ private fun MaskRow(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: Boolea
                     CalloutDivider()
                     CalloutMenuItem(if (m.visible) "Hide" else "Show", onClick = {
                         menu = false
-                        vm.toggleMaskVisible()
+                        vm.masking.toggleMaskVisible()
                     }) { drawEye(it, struck = m.visible) }
                     CalloutMenuItem("Rename", onClick = {
                         menu = false
@@ -389,21 +389,21 @@ private fun MaskRow(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: Boolea
                     }) { drawRenameIcon(it) }
                     CalloutMenuItem("Duplicate", onClick = {
                         menu = false
-                        vm.maskCommand("mask.duplicate")
+                        vm.masking.maskCommand("mask.duplicate")
                     }) { drawDuplicateIcon(it) }
                     CalloutDivider()
                     CalloutMenuItem("Invert Mask", onClick = {
                         menu = false
-                        vm.maskCommand("mask.invert")
+                        vm.masking.maskCommand("mask.invert")
                     }) { drawInvertIcon(it) }
                     CalloutMenuItem("Duplicate & Invert Mask", onClick = {
                         menu = false
-                        vm.duplicateInvertedMask()
+                        vm.masking.duplicateInvertedMask()
                     }) { drawDuplicateInvertIcon(it) }
                     CalloutDivider()
                     CalloutMenuItem("Delete", onClick = {
                         menu = false
-                        vm.maskCommand("mask.delete")
+                        vm.masking.maskCommand("mask.delete")
                     }) { drawTrashIcon(it) }
                 }
             }
@@ -412,7 +412,7 @@ private fun MaskRow(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: Boolea
     if (renaming) {
         RenameMaskDialog(m.name, onDismiss = { renaming = false }) { name ->
             renaming = false
-            vm.renameMask(name)
+            vm.masking.renameMask(name)
         }
     }
 }
@@ -434,7 +434,7 @@ private fun MaskPartRows(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: B
                 .padding(top = if (row == 0) 3.9.dp else 0.dp)
                 .fillMaxWidth()
                 .height(if (open) 49.6.dp else 47.7.dp)
-                .clickable(role = Role.Button) { vm.selectMaskPart(i) }
+                .clickable(role = Role.Button) { vm.masking.selectMaskPart(i) }
                 .semantics { contentDescription = name },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -456,13 +456,13 @@ private fun MaskPartRows(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: B
                 // past the card's edge to the screen's, as the reference's
                 Box(Modifier.offset(x = 5.9.dp)) {
                     BarButton(MdIcon.MoreVert, "$name more menu", size = 32.dp, iconSize = 22.dp, tint = Lc.panelText) {
-                        vm.selectMaskPart(i)
+                        vm.masking.selectMaskPart(i)
                         menu = true
                     }
                     CalloutMenu(expanded = menu, onDismiss = { menu = false }) {
                         CalloutMenuItem(if (part.hidden) "Show" else "Hide", onClick = {
                             menu = false
-                            vm.partCommand(i, "hide")
+                            vm.masking.partCommand(i, "hide")
                         }) { drawEye(it, struck = !part.hidden) }
                         CalloutMenuItem("Rename", onClick = {
                             menu = false
@@ -470,17 +470,17 @@ private fun MaskPartRows(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: B
                         }) { drawRenameIcon(it) }
                         CalloutMenuItem("Duplicate", onClick = {
                             menu = false
-                            vm.duplicatePart(i, "$name Copy")
+                            vm.masking.duplicatePart(i, "$name Copy")
                         }) { drawDuplicateIcon(it) }
                         // the first part can't subtract (there'd be nothing to take from)
                         val subtracting = part.op == "subtract"
                         CalloutMenuItem(if (subtracting) "Convert to Add" else "Convert to Subtract", enabled = i > 0, onClick = {
                             menu = false
-                            vm.partOp(i, if (subtracting) "add" else "subtract")
+                            vm.masking.partOp(i, if (subtracting) "add" else "subtract")
                         }) { drawMaskOpIcon(!subtracting, it) }
                         CalloutMenuItem("Delete", onClick = {
                             menu = false
-                            vm.partCommand(i, "delete")
+                            vm.masking.partCommand(i, "delete")
                         }) { drawTrashIcon(it) }
                     }
                 }
@@ -489,7 +489,7 @@ private fun MaskPartRows(vm: AppViewModel, ed: EditorState, m: MaskInfo, open: B
         if (renaming) {
             RenameMaskDialog(name, onDismiss = { renaming = false }) { new ->
                 renaming = false
-                vm.renamePart(i, new)
+                vm.masking.renamePart(i, new)
             }
         }
     }
@@ -655,14 +655,14 @@ fun MaskPartBar(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (part == null) {
-                BarIcon(LcIcon.Trash, "Delete") { vm.maskCommand("mask.delete") }
+                BarIcon(LcIcon.Trash, "Delete") { vm.masking.maskCommand("mask.delete") }
                 return@Column
             }
             val shape = runCatching { JSONObject(part.shape) }.getOrDefault(JSONObject())
             var tools = true
             when (part.kind) {
                 "colorRange", "luminanceRange" -> {
-                    BarBox("Pick", on = false, onClick = vm::repickPart) {
+                    BarBox("Pick", on = false, onClick = vm.masking::repickPart) {
                         Canvas(Modifier.size(30.dp)) { drawDropper(pickedColor(part.kind, shape) ?: Lc.panelText) }
                     }
                     if (part.kind == "colorRange") {
@@ -694,10 +694,10 @@ fun MaskPartBar(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
                 Box(Modifier.size(width = 22.dp, height = 1.dp).background(barDivider))
                 BarGap()
             }
-            Box(Modifier.size(48.dp).clickable(role = Role.Button) { vm.partCommand(i, "invert") }.semantics { contentDescription = "Invert" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clickable(role = Role.Button) { vm.masking.partCommand(i, "invert") }.semantics { contentDescription = "Invert" }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.size(30.dp)) { drawInvertIcon(if (part.invert) Lc.panelText else Lc.chevron) }
             }
-            BarIcon(LcIcon.Trash, "Delete") { vm.partCommand(i, "delete") }
+            BarIcon(LcIcon.Trash, "Delete") { vm.masking.partCommand(i, "delete") }
         }
         val open = editing
         if (open != null && part != null) {
@@ -712,8 +712,8 @@ fun MaskPartBar(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
                     100.0,
                     pointFromBottom = 144.4.dp,
                     signed = open == "refine",
-                    onChange = { vm.setShapeValue(open, it) },
-                    onDone = vm::shapeDone,
+                    onChange = { vm.masking.setShapeValue(open, it) },
+                    onDone = vm.masking::shapeDone,
                 )
                 "size" -> BarSlider(ed, "Size", ed.maskBrushSize * 1000.0, 2.0, 100.0, 256.dp, onChange = { ed.maskBrushSize = (it / 1000).toFloat() }, onDone = {})
                 "brushFeather" -> BarSlider(ed, "Feather", ed.maskBrushFeather.toDouble(), 0.0, 100.0, 200.2.dp, onChange = { ed.maskBrushFeather = it.toFloat() }, onDone = {})
@@ -959,7 +959,7 @@ fun NewMaskSheet(vm: AppViewModel, op: String?, onDismiss: () -> Unit) {
                         .height(47.7.dp)
                         .clip(RoundedCornerShape(7.dp))
                         .background(Lc.panelButton)
-                        .clickable(role = Role.Button) { if (op == null) vm.addMask(kind) else vm.addMaskPart(op, kind) }
+                        .clickable(role = Role.Button) { if (op == null) vm.masking.addMask(kind) else vm.masking.addMaskPart(op, kind) }
                         .padding(start = 12.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -983,7 +983,7 @@ fun MasksSheet(vm: AppViewModel, ed: EditorState, onDismiss: () -> Unit) {
         ed.masks.forEach { m ->
             SheetRow(maskIcon(m.kind), m.name, selected = m.id == ed.selectedMask) {
                 onDismiss()
-                vm.selectMask(m.id)
+                vm.masking.selectMask(m.id)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -1006,7 +1006,7 @@ fun MaskSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
                     items(section.keys, key = { it }) { key ->
                         localSpecs[key]?.let { spec ->
                             val c = localControl(spec, ed.liveLocal[key] ?: adjust.optDouble(key, 0.0))
-                            DevelopSlider(c, onChange = { vm.setLocal(key, it) }, onFinished = vm::localDone, onReset = { vm.setLocal(key, 0.0); vm.localDone() })
+                            DevelopSlider(c, onChange = { vm.masking.setLocal(key, it) }, onFinished = vm.masking::localDone, onReset = { vm.masking.setLocal(key, 0.0); vm.masking.localDone() })
                         }
                     }
                     if (section == MaskSection.COLOR) {
@@ -1015,10 +1015,10 @@ fun MaskSheet(vm: AppViewModel, ed: EditorState, modifier: Modifier) {
                                 hue = ed.liveLocal["color_hue"] ?: adjust.optDouble("color_hue", 0.0),
                                 sat = ed.liveLocal["color_sat"] ?: adjust.optDouble("color_sat", 0.0),
                                 onChange = { h, sat ->
-                                    vm.setLocal("color_hue", h)
-                                    vm.setLocal("color_sat", sat)
+                                    vm.masking.setLocal("color_hue", h)
+                                    vm.masking.setLocal("color_sat", sat)
                                 },
-                                onDone = vm::localDone,
+                                onDone = vm.masking::localDone,
                             )
                         }
                     }
@@ -1056,24 +1056,24 @@ fun MaskOptionsSheet(vm: AppViewModel, onHelp: () -> Unit, onDismiss: () -> Unit
     var modes by remember { mutableStateOf(false) }
     LcSheet(onDismiss) {
         OptionHeading("MASK OVERLAY")
-        OptionSwitch("Always show", vm.maskOverlayAlways) { vm.setMaskOptions(always = it) }
+        OptionSwitch("Always show", vm.masking.maskOverlayAlways) { vm.masking.setMaskOptions(always = it) }
         Row(
             Modifier.fillMaxWidth().height(48.2.dp).clickable(role = Role.Button) { modes = true }.padding(start = 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Mode", color = optionText, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(maskOverlayModes.firstOrNull { it.first == vm.maskOverlayMode }?.second.orEmpty(), color = optionText, fontFamily = Inter, fontSize = 15.sp)
+            Text(maskOverlayModes.firstOrNull { it.first == vm.masking.maskOverlayMode }?.second.orEmpty(), color = optionText, fontFamily = Inter, fontSize = 15.sp)
             MdIcon(MdIcon.ChevronRight, null, tint = Lc.text, modifier = Modifier.padding(start = 14.dp))
         }
         Row(Modifier.fillMaxWidth().height(48.2.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Color", color = optionText, fontFamily = Inter, fontSize = 15.sp, modifier = Modifier.weight(1f))
             maskOverlayColors.forEach { (rgb, name) ->
-                val on = vm.maskOverlayColor == rgb
+                val on = vm.masking.maskOverlayColor == rgb
                 Canvas(
                     Modifier
                         .padding(end = 16.dp)
                         .size(48.2.dp)
-                        .selectable(on, role = Role.RadioButton) { vm.setMaskOptions(color = rgb) }
+                        .selectable(on, role = Role.RadioButton) { vm.masking.setMaskOptions(color = rgb) }
                         .semantics { contentDescription = name },
                 ) {
                     drawCircle(Color(0xFF000000 or rgb.toLong()), 9.7.dp.toPx())
@@ -1086,10 +1086,10 @@ fun MaskOptionsSheet(vm: AppViewModel, onHelp: () -> Unit, onDismiss: () -> Unit
             // the slider's own 16 dp margins put its bar 16 dp in from the sheet's edge (the reference's)
             Box(Modifier.width(224.3.dp).fillMaxHeight(), contentAlignment = Alignment.TopStart) {
                 DevelopSlider(
-                    DevelopControl("mask.overlayOpacity", "Opacity", "", "", 0.0, 100.0, 50.0, 1.0, 0u, vm.maskOverlayOpacity.toDouble(), SliderTrack.Plain),
-                    onChange = { vm.setMaskOptions(opacity = it.roundToInt()) },
+                    DevelopControl("mask.overlayOpacity", "Opacity", "", "", 0.0, 100.0, 50.0, 1.0, 0u, vm.masking.maskOverlayOpacity.toDouble(), SliderTrack.Plain),
+                    onChange = { vm.masking.setMaskOptions(opacity = it.roundToInt()) },
                     onFinished = {},
-                    onReset = { vm.setMaskOptions(opacity = 50) },
+                    onReset = { vm.masking.setMaskOptions(opacity = 50) },
                     label = "",
                     modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true),
                 )
@@ -1097,7 +1097,7 @@ fun MaskOptionsSheet(vm: AppViewModel, onHelp: () -> Unit, onDismiss: () -> Unit
         }
         OptionDivider()
         OptionHeading("TOOL OVERLAY")
-        OptionSwitch("Always show", vm.toolOverlayAlways) { vm.setMaskOptions(tools = it) }
+        OptionSwitch("Always show", vm.masking.toolOverlayAlways) { vm.masking.setMaskOptions(tools = it) }
         OptionDivider()
         Row(
             Modifier.padding(top = 6.dp).fillMaxWidth().height(48.2.dp).clickable(role = Role.Button, onClick = onHelp),
@@ -1113,10 +1113,10 @@ fun MaskOptionsSheet(vm: AppViewModel, onHelp: () -> Unit, onDismiss: () -> Unit
         LcSheet({ modes = false }) {
             Spacer(Modifier.height(4.8.dp))
             maskOverlayModes.forEach { (id, label) ->
-                val on = vm.maskOverlayMode == id
+                val on = vm.masking.maskOverlayMode == id
                 Row(
                     Modifier.fillMaxWidth().height(48.2.dp).selectable(on, role = Role.RadioButton) {
-                        vm.setMaskOptions(mode = id)
+                        vm.masking.setMaskOptions(mode = id)
                         modes = false
                     }.padding(start = 16.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1174,7 +1174,7 @@ fun MaskOverlay(vm: AppViewModel, ed: EditorState, mask: MaskInfo, geometry: Vie
             lingering = false
         }
     }
-    val tools = vm.toolOverlayAlways || touching || lingering
+    val tools = vm.masking.toolOverlayAlways || touching || lingering
     // the part being edited
     val part = ed.maskPart
     val kind = partKind(mask, part)
@@ -1223,14 +1223,14 @@ fun MaskOverlay(vm: AppViewModel, ed: EditorState, mask: MaskInfo, geometry: Vie
                             c.consume()
                         }
                         stroke = emptyList()
-                        vm.brushStroke(path.map { map.photo(it) })
+                        vm.masking.brushStroke(path.map { map.photo(it) })
                     }
                     "radial", "linear" -> {
                         val handles = shapeHandles(kind, shape, map, geometry)
                         val near = handles.withIndex().minByOrNull { (_, h) -> (h - down.position).getDistance() }
                         val handle = if (near != null && (near.value - down.position).getDistance() < 36.dp.toPx()) near.index else -1
                         if (handle < 0) return@awaitEachGesture
-                        vm.beginShapeDrag()
+                        vm.masking.beginShapeDrag()
                         val start = JSONObject(shape.toString())
                         val (x0, y0) = map.photo(down.position)
                         try {
@@ -1242,10 +1242,10 @@ fun MaskOverlay(vm: AppViewModel, ed: EditorState, mask: MaskInfo, geometry: Vie
                                 if (ev.changes.count { it.pressed } > 1 || c.isConsumed) break
                                 c.consume()
                                 val (x, y) = map.photo(c.position)
-                                vm.dragShape(draggedShape(kind, start, handle, x - x0, y - y0, x, y, geometry.width, geometry.height, long))
+                                vm.masking.dragShape(draggedShape(kind, start, handle, x - x0, y - y0, x, y, geometry.width, geometry.height, long))
                             }
                         } finally {
-                            vm.endShapeDrag()
+                            vm.masking.endShapeDrag()
                         }
                     }
                 }

@@ -553,7 +553,7 @@ fun MoreSheet(vm: AppViewModel, onDismiss: () -> Unit, onPickPhotos: () -> Unit,
         SheetRow(LcIcon.Calendar, "Segment by", chevron = true, detail = segmentUnits.firstOrNull { it.first == vm.segmentBy && segmented }?.second) { page = "segments" }
         SheetRow(LcIcon.Play, "Slideshow", enabled = vm.photos.isNotEmpty()) {
             onDismiss()
-            vm.startSlideshow()
+            vm.slides.startSlideshow()
         }
         SheetDivider()
         // files (raws the photo picker doesn't list) from the folder at the row's end: the sheet

@@ -19,3 +19,5 @@ plan/
 
 # Python tools import their public operator family.
 __pycache__/
+# Android Studio / IntelliJ project files
+.idea/

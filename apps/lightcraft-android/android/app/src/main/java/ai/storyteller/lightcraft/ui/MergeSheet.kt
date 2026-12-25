@@ -49,7 +49,7 @@ private fun MergeProgress(merger: PhotoMerger) {
         title = {
             val percent = (merger.progress * 100).roundToInt()
             val text = when {
-                merger.cancelling -> stringResource(R.string.merge_cancelling)
+                merger.cancelled -> stringResource(R.string.merge_cancelling)
                 merger.running == true -> stringResource(R.string.merge_previewing, percent)
                 else -> stringResource(R.string.merge_merging, percent)
             }
@@ -62,7 +62,7 @@ private fun MergeProgress(merger: PhotoMerger) {
             }
         },
         confirmButton = {
-            TextButton(onClick = merger::cancel, enabled = !merger.cancelling) { Text(stringResource(R.string.common_cancel), color = Lc.selected, fontFamily = Inter) }
+            TextButton(onClick = merger::cancel, enabled = !merger.cancelled) { Text(stringResource(R.string.common_cancel), color = Lc.selected, fontFamily = Inter) }
         },
     )
 }
@@ -93,7 +93,6 @@ private fun MergeSheet(vm: AppViewModel) {
                 ),
                 o.deghost,
             ) { merger.change(o.copy(deghost = it)) }
-            if (o.deghost != "none") SwitchRow(stringResource(R.string.merge_deghost_overlay), o.overlay) { merger.change(o.copy(overlay = it)) }
         }
         if (o.kind == MergeKind.HDR_PANORAMA) {
             val sizes = listOf(0, 2, 3, 5, 7).map { it.toString() to if (it == 0) stringResource(R.string.merge_bracket_auto) else it.toString() }
@@ -114,11 +113,8 @@ private fun MergeSheet(vm: AppViewModel) {
             DevelopSlider(warp, onChange = { merger.change(merger.options.copy(boundaryWarp = it)) }, onFinished = {}, onReset = { merger.change(merger.options.copy(boundaryWarp = 0.0)) })
             SwitchRow(stringResource(R.string.merge_auto_crop), o.autoCrop) { merger.change(o.copy(autoCrop = it)) }
             SwitchRow(stringResource(R.string.merge_fill_edges), o.fillEdges) { merger.change(o.copy(fillEdges = it)) }
-            val largest = listOf(0, 50, 24, 12).map { it.toString() to if (it == 0) stringResource(R.string.merge_size_full) else stringResource(R.string.merge_size_mp, it) }
-            Option(stringResource(R.string.merge_size), largest, o.megapixels.toString()) { merger.change(o.copy(megapixels = it.toInt())) }
         }
         SwitchRow(stringResource(R.string.merge_auto_settings), o.autoSettings) { merger.change(o.copy(autoSettings = it)) }
-        SwitchRow(stringResource(R.string.merge_stack), o.stack) { merger.options = o.copy(stack = it) }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
             val enough = chosen >= o.kind.fewest
             PanelButton(stringResource(R.string.merge_preview), enabled = enough) { merger.run(asPreview = true) }

@@ -30,17 +30,13 @@ data class MergeOptions(
     val kind: MergeKind = MergeKind.HDR,
     val align: Boolean = true,
     val deghost: String = "none",
-    val overlay: Boolean = false,
     val projection: String = "auto",
     val boundaryWarp: Double = 0.0,
     val autoCrop: Boolean = false,
     val fillEdges: Boolean = false,
     /** Exposures at each position of an HDR panorama (0: from the photos' EXIF). */
     val bracket: Int = 0,
-    /** The largest panorama, in megapixels (0: as large as the photos and memory allow). */
-    val megapixels: Int = 0,
     val autoSettings: Boolean = true,
-    val stack: Boolean = false,
 )
 
 /** The chosen photos in the order they were taken (by name where that's the same): a bracketed panorama's sets follow it. */
@@ -64,11 +60,10 @@ class PhotoMerger(private val vm: AppViewModel) {
         private set
     var progress by mutableFloatStateOf(0f)
         private set
-    var cancelling by mutableStateOf(false)
-        private set
 
-    // read by the engine's threads
-    @Volatile private var cancelled = false
+    /** Cancel was asked for: the merge stops at its next step (the engine's threads read this). */
+    var cancelled by mutableStateOf(false)
+        private set
 
     fun show() {
         if (running != null) return
@@ -87,7 +82,6 @@ class PhotoMerger(private val vm: AppViewModel) {
 
     fun cancel() {
         cancelled = true
-        cancelling = true
     }
 
     fun run(asPreview: Boolean) {
@@ -98,15 +92,12 @@ class PhotoMerger(private val vm: AppViewModel) {
         val params = JSONObject()
             .put("align", o.align)
             .put("deghost", o.deghost)
-            .put("showOverlay", o.overlay && o.deghost != "none")
             .put("projection", o.projection)
             .put("boundaryWarp", o.boundaryWarp)
             .put("autoCrop", o.autoCrop)
             .put("fillEdges", o.fillEdges)
             .put("bracket", o.bracket)
-            .put("maxMegapixels", o.megapixels)
             .put("autoSettings", o.autoSettings)
-            .put("stack", o.stack)
             .put("preview", asPreview)
             .toString()
         running = asPreview
@@ -114,7 +105,6 @@ class PhotoMerger(private val vm: AppViewModel) {
         note = null
         progress = 0f
         cancelled = false
-        cancelling = false
         vm.viewModelScope.launch {
             val listener = object : MergeListener {
                 override fun progress(fraction: Float): Boolean {

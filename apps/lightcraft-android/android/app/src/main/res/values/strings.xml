@@ -759,7 +759,6 @@
     <string name="merge_deghost_low">Low</string>
     <string name="merge_deghost_medium">Medium</string>
     <string name="merge_deghost_none">None</string>
-    <string name="merge_deghost_overlay">Show deghosted areas in preview</string>
     <string name="merge_done">Merged photo added</string>
     <string name="merge_exists">This merge is already in your library</string>
     <string name="merge_failed">Couldn\'t merge: %s</string>
@@ -783,10 +782,6 @@
     <string name="merge_projection_perspective">Perspective</string>
     <string name="merge_projection_spherical">Spherical</string>
     <string name="merge_reduced">Made smaller to fit this phone\'s memory</string>
-    <string name="merge_size">Largest size</string>
-    <string name="merge_size_full">Full</string>
-    <string name="merge_size_mp">%d MP</string>
-    <string name="merge_stack">Stack with originals</string>
     <string name="merge_stay">Keep the app open until the merge finishes.</string>
 
     <!-- point color -->

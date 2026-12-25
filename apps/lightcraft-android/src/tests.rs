@@ -822,7 +822,7 @@ fn merge(s: &MobileSession, command: &str, ids: &[u64], params: Value) -> Result
 #[test]
 fn an_hdr_merge_previews_then_adds_a_photo_the_library_keeps() {
     let (dir, s, ids) = merge_library("hdr", &[(0, 0.4), (0, 1.0), (0, 2.0)]);
-    let preview = merge(&s, "merge.hdr", &ids, json!({"preview": true, "deghost": "medium", "showOverlay": true})).unwrap();
+    let preview = merge(&s, "merge.hdr", &ids, json!({"preview": true, "deghost": "medium"})).unwrap();
     let image = preview.preview.unwrap();
     // (the engine renders a preview at 1024 px on the long edge)
     assert_eq!((image.width, image.height, image.rgba.len()), (1024, 768, 1024 * 768 * 4));
@@ -834,7 +834,7 @@ fn an_hdr_merge_previews_then_adds_a_photo_the_library_keeps() {
     assert!(merge(&s, "photo.delete", &ids, json!({})).is_err(), "only merges");
     assert!(merge(&s, "merge.hdrPanorama", &ids, json!({})).is_err(), "too few");
 
-    let merged = merge(&s, "merge.hdr", &ids, json!({"stack": false})).unwrap();
+    let merged = merge(&s, "merge.hdr", &ids, json!({})).unwrap();
     let id = merged.id.unwrap();
     assert!(!merged.reused);
     let photo = s.photo(id).unwrap();
